@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentUser
@@ -29,6 +29,7 @@ from app.schemas.application import (
     ApplicationUpdate,
     ImportedJob,
     JobImportRequest,
+    StatusChange,
 )
 from app.services.fit import input_hash
 from app.services.job_import import JobImportError, import_job
@@ -37,24 +38,49 @@ router = APIRouter(prefix="/applications", tags=["applications"])
 
 
 async def get_own_application(
+    session: AsyncSession, user: User, application_id: uuid.UUID
+) -> Application:
+    """The user's application; another user's id is a 404, as if it didn't exist."""
+    application = await session.scalar(
+        select(Application).where(
+            Application.id == application_id, Application.user_id == user.id
+        )
+    )
+    if application is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Application not found")
+    return application
+
+
+# The database changes the status and records the status event in one
+# function, so both happen or neither does. Its row lock serializes concurrent
+# changes; see alembic/versions/a225b6116cf8_change_application_status_function.py.
+CHANGE_STATUS = text(
+    "SELECT * FROM change_application_status("
+    ":user_id, :application_id, CAST(:status AS application_status))"
+)
+
+
+async def change_status(
     session: AsyncSession,
     user: User,
     application_id: uuid.UUID,
-    *,
-    for_update: bool = False,
+    new_status: ApplicationStatus,
 ) -> Application:
-    """The user's application; another user's id is a 404, as if it didn't exist.
-
-    for_update locks the row until commit, so concurrent updates run one at a time.
-    """
-    query = select(Application).where(
-        Application.id == application_id, Application.user_id == user.id
+    """The application after the change, which is committed; another user's is a 404."""
+    application: Application | None = await session.scalar(
+        select(Application)
+        .from_statement(CHANGE_STATUS)
+        # Overwrite the row if this session already loaded it.
+        .execution_options(populate_existing=True),
+        {
+            "user_id": user.id,
+            "application_id": application_id,
+            "status": new_status.value,
+        },
     )
-    if for_update:
-        query = query.with_for_update()
-    application = await session.scalar(query)
     if application is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Application not found")
+    await session.commit()
     return application
 
 
@@ -186,24 +212,31 @@ async def update_application(
     session: Session,
 ) -> ApplicationOut:
     """Change only the fields sent; a new status is logged as a status event."""
-    # Locked, so two status changes at once both see the status they change from.
-    application = await get_own_application(
-        session, user, application_id, for_update=True
-    )
+    application = await get_own_application(session, user, application_id)
     changes = body.model_dump(exclude_unset=True)
-    if "status" in changes and changes["status"] != application.status:
-        session.add(
-            StatusEvent(
-                application_id=application.id,
-                from_status=application.status,
-                to_status=changes["status"],
-            )
-        )
+    new_status = changes.pop("status", None)
     for field, value in changes.items():
         setattr(application, field, value)
-    await session.commit()
+    if new_status is not None:
+        # The other fields are flushed first, in the same transaction.
+        await change_status(session, user, application_id, new_status)
+    else:
+        await session.commit()
     await session.refresh(application)
     # A new job description makes the old result stale; the response says so.
+    [out] = await _with_fit(session, user, [application])
+    return out
+
+
+@router.post("/{application_id}/status")
+async def change_application_status(
+    application_id: uuid.UUID,
+    body: StatusChange,
+    user: CurrentUser,
+    session: Session,
+) -> ApplicationOut:
+    """Move the application to a status; the change is logged as a status event."""
+    application = await change_status(session, user, application_id, body.status)
     [out] = await _with_fit(session, user, [application])
     return out
 

@@ -195,3 +195,62 @@ def test_a_change_that_waited_is_timed_after_the_one_it_waited_for(
         (None, "applied"),
         (None, "interview"),
     ]
+
+
+def test_status_route_changes_the_status_and_logs_it(
+    api: TestClient, auth: dict[str, str], database_url: str
+) -> None:
+    application_id = _create(api, auth)
+
+    response = api.post(
+        f"{URL}/{application_id}/status", json={"status": "applied"}, headers=auth
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "applied"
+    assert _events(database_url, application_id) == [
+        (None, "saved"),
+        ("saved", "applied"),
+    ]
+
+
+def test_status_route_with_the_same_status_logs_nothing(
+    api: TestClient, auth: dict[str, str], database_url: str
+) -> None:
+    application_id = _create(api, auth)
+
+    response = api.post(
+        f"{URL}/{application_id}/status", json={"status": "saved"}, headers=auth
+    )
+
+    assert response.status_code == 200
+    assert _events(database_url, application_id) == [(None, "saved")]
+
+
+def test_status_route_rejects_an_unknown_status(
+    api: TestClient, auth: dict[str, str]
+) -> None:
+    application_id = _create(api, auth)
+
+    response = api.post(
+        f"{URL}/{application_id}/status", json={"status": "hired"}, headers=auth
+    )
+
+    assert response.status_code == 422
+
+
+def test_status_route_is_404_for_another_users_application(
+    api: TestClient,
+    auth: dict[str, str],
+    make_token: MakeToken,
+    database_url: str,
+) -> None:
+    application_id = _create(api, auth)
+    other = bearer(make_token("github:2"))
+
+    response = api.post(
+        f"{URL}/{application_id}/status", json={"status": "offer"}, headers=other
+    )
+
+    assert response.status_code == 404
+    assert _events(database_url, application_id) == [(None, "saved")]

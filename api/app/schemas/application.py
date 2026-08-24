@@ -70,6 +70,10 @@ class ApplicationUpdate(BaseModel):
         return value
 
 
+class StatusChange(BaseModel):
+    status: ApplicationStatus
+
+
 class JobImportRequest(BaseModel):
     url: JobUrl
 
