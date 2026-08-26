@@ -3,12 +3,14 @@ import uuid
 from typing import Any
 
 import httpx2 as httpx
+import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, text
+from sqlalchemy.exc import DBAPIError
 
 from app.config import Settings
 from app.main import create_app
-from app.models import StatusEvent
+from app.models import Application, StatusEvent
 from tests.conftest import MakeToken, bearer, open_engine
 
 URL = "/api/v1/applications"
@@ -43,6 +45,17 @@ def _patch(
 ) -> None:
     response = api.patch(f"{URL}/{application_id}", json=fields, headers=auth)
     assert response.status_code == 200
+
+
+async def _fetch_status(database_url: str, application_id: str) -> str:
+    async with open_engine(database_url) as engine, engine.connect() as conn:
+        status = await conn.scalar(
+            select(Application.status).where(
+                Application.id == uuid.UUID(application_id)
+            )
+        )
+        assert status is not None
+        return status.value
 
 
 def test_create_logs_the_first_status(
@@ -254,3 +267,40 @@ def test_status_route_is_404_for_another_users_application(
 
     assert response.status_code == 404
     assert _events(database_url, application_id) == [(None, "saved")]
+
+
+def test_a_failed_status_change_writes_nothing(
+    api: TestClient, auth: dict[str, str], database_url: str
+) -> None:
+    """The function's two writes are one transaction: if the application can't
+    be updated, the status event it already inserted is rolled back."""
+    application_id = _create(api, auth)
+
+    async def change_with_a_failing_update() -> None:
+        async with open_engine(database_url) as engine, engine.begin() as conn:
+            # Fails the UPDATE, which comes after the INSERT. Gone with the rollback.
+            await conn.execute(
+                text(
+                    "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS "
+                    "$$ BEGIN RAISE EXCEPTION 'refused'; END $$"
+                )
+            )
+            await conn.execute(
+                text(
+                    "CREATE TRIGGER refuse_update BEFORE UPDATE ON applications "
+                    "FOR EACH ROW EXECUTE FUNCTION refuse()"
+                )
+            )
+            await conn.execute(
+                text(
+                    "SELECT change_application_status("
+                    "(SELECT user_id FROM applications WHERE id = :id), :id, 'applied')"
+                ),
+                {"id": uuid.UUID(application_id)},
+            )
+
+    with pytest.raises(DBAPIError, match="refused"):
+        asyncio.run(change_with_a_failing_update())
+
+    assert _events(database_url, application_id) == [(None, "saved")]
+    assert asyncio.run(_fetch_status(database_url, application_id)) == "saved"
