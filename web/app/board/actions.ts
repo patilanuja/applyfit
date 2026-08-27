@@ -33,8 +33,8 @@ export async function moveApplication(
   }
   let error, response;
   try {
-    ({ error, response } = await createApiClient(session.apiToken).PATCH(
-      "/api/v1/applications/{application_id}",
+    ({ error, response } = await createApiClient(session.apiToken).POST(
+      "/api/v1/applications/{application_id}/status",
       { params: { path: { application_id: id } }, body: { status } },
     ));
   } catch {

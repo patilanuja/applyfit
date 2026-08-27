@@ -129,6 +129,26 @@ export interface paths {
         patch: operations["update_application_api_v1_applications__application_id__patch"];
         trace?: never;
     };
+    "/api/v1/applications/{application_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Application Status
+         * @description Move the application to a status; the change is logged as a status event.
+         */
+        post: operations["change_application_status_api_v1_applications__application_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/resumes": {
         parameters: {
             query?: never;
@@ -520,6 +540,10 @@ export interface components {
              */
             average_fit_score: number | null;
         };
+        /** StatusChange */
+        StatusChange: {
+            status: components["schemas"]["ApplicationStatus"];
+        };
         /** TokenOut */
         TokenOut: {
             /** Token */
@@ -793,6 +817,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ApplicationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    change_application_status_api_v1_applications__application_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusChange"];
             };
         };
         responses: {
