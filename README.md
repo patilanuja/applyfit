@@ -229,6 +229,31 @@ sequenceDiagram
     W-->>U: Form filled in
 ```
 
+### Move a card
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant W as Next.js
+    participant A as API
+    participant P as Postgres
+
+    U->>W: Drag card to Applied
+    W->>A: POST /applications/{id}/status
+    A->>P: SELECT change_application_status(user, id, 'applied')
+    activate P
+    P->>P: Lock the row (FOR UPDATE)
+    P->>P: INSERT status event
+    P->>P: UPDATE status
+    deactivate P
+    P-->>A: Application row (NULL if not the user's)
+    A-->>W: Application
+    W-->>U: Card in Applied
+```
+
+The status and its history row are written by one PL/pgSQL function, so they happen together or not at all. A second move of the same card waits for the row lock and records the status the first one wrote.
+
 ## Design decisions
 
 - **Free tiers, chosen for their limits.** Render's free plan has no background workers, so the analysis worker is an asyncio task in the API process. Upstash's free plan caps daily commands, so the worker blocks on `BLPOP` for 30 seconds at a time instead of polling. Render sleeps after 15 idle minutes, so error pages say the API may be waking up, and the nightly guest reset wakes it.
