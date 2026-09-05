@@ -1,0 +1,9 @@
+[project]
+name = "applyfit-api"
+version = "0.1.0"
+description = "ApplyFit API"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168.3",
+    "uvicorn[standard]>=0.58.0",
+]
