@@ -5,5 +5,6 @@ description = "ApplyFit API"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.3",
+    "pydantic-settings>=2.16.4",
     "uvicorn[standard]>=0.58.0",
 ]
