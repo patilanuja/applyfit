@@ -8,3 +8,15 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "uvicorn[standard]>=0.58.0",
 ]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --cov=app --cov-report=term-missing"
