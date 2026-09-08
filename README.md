@@ -38,9 +38,25 @@ observability/  Grafana dashboard
 docs/           PRD and architecture decision records
 ```
 
-## Getting started
+## Quick start
 
-Setup instructions will be added once the scaffold lands. The goal is one command to run everything locally: `make dev`.
+You need Docker, [uv](https://docs.astral.sh/uv/), Node.js 22 and [pnpm](https://pnpm.io/).
+
+```sh
+git clone https://github.com/patilanuja/applyfit.git
+cd applyfit
+make dev
+```
+
+`make dev` copies `.env.example` to `.env` if it doesn't exist, starts Postgres, Redis, Ollama and the API in Docker, then runs the web app on your machine. The first run pulls the Ollama models (about 2 GB), so give it a few minutes.
+
+| Service | URL |
+| --- | --- |
+| Web | http://localhost:3000 |
+| API | http://localhost:8000 |
+| API docs | http://localhost:8000/docs |
+
+Other targets: `make test`, `make lint` and `make down`.
 
 ## Future work
 
