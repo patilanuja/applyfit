@@ -21,7 +21,10 @@ def test_cors_allows_configured_origin(client: TestClient) -> None:
 def test_cors_rejects_other_origins(client: TestClient) -> None:
     response = client.options(
         "/openapi.json",
-        headers={"Origin": "http://evil.example", "Access-Control-Request-Method": "GET"},
+        headers={
+            "Origin": "http://evil.example",
+            "Access-Control-Request-Method": "GET",
+        },
     )
     assert "access-control-allow-origin" not in response.headers
 
