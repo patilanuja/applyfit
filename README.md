@@ -58,6 +58,8 @@ make dev
 
 Other targets: `make test`, `make lint` and `make down`.
 
+To run ruff, mypy and prettier on every commit, install the hooks once with `uvx pre-commit install`.
+
 ## Future work
 
 - Cover letter generation

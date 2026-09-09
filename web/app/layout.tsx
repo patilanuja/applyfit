@@ -15,7 +15,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "ApplyFit",
-  description: "Track job applications and see how well your resume fits each one.",
+  description:
+    "Track job applications and see how well your resume fits each one.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -32,7 +33,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Link>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+          {children}
+        </main>
       </body>
     </html>
   );

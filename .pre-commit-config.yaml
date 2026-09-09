@@ -1,0 +1,24 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+        files: ^api/
+      - id: ruff-format
+        files: ^api/
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy
+        entry: uv run --directory api mypy app tests
+        language: system
+        files: ^api/.*\.py$
+        pass_filenames: false
+
+      - id: prettier
+        name: prettier
+        entry: web/node_modules/.bin/prettier --write --ignore-unknown --ignore-path web/.prettierignore
+        language: system
+        files: ^web/

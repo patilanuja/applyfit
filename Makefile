@@ -13,8 +13,9 @@ test:
 	cd api && uv run pytest
 
 lint:
-	cd api && uvx ruff check . && uvx ruff format --check .
+	cd api && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests
 	pnpm --dir web lint
+	pnpm --dir web format:check
 
 .env:
 	cp .env.example .env
