@@ -11,6 +11,7 @@ down:
 
 test:
 	cd api && uv run pytest
+	pnpm --dir web test
 
 lint:
 	cd api && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests
