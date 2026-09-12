@@ -1,5 +1,7 @@
 # ApplyFit
 
+[![CI](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml/badge.svg)](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml)
+
 A job application tracker that scores how well your resume fits a job description, using an LLM and embeddings.
 
 > **Status:** in development. Nothing is deployed yet.
