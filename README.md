@@ -50,7 +50,7 @@ cd applyfit
 make dev
 ```
 
-`make dev` copies `.env.example` to `.env` if it doesn't exist, starts Postgres, Redis, Ollama and the API in Docker, then runs the web app on your machine. The first run pulls the Ollama models (about 2 GB), so give it a few minutes.
+`make dev` copies `.env.example` to `.env` if it doesn't exist, starts Postgres, Redis, Ollama and the API in Docker, applies database migrations, then runs the web app on your machine. The first run pulls the Ollama models (about 2 GB), so give it a few minutes.
 
 | Service | URL |
 | --- | --- |
@@ -58,7 +58,7 @@ make dev
 | API | http://localhost:8000 |
 | API docs | http://localhost:8000/docs |
 
-Other targets: `make test`, `make lint` and `make down`.
+Other targets: `make migrate`, `make test`, `make lint` and `make down`.
 
 To run ruff, mypy and prettier on every commit, install the hooks once with `uvx pre-commit install`.
 
