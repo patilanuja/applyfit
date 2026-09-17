@@ -5,7 +5,8 @@ dev: .env
 	docker compose up -d --build
 	$(MAKE) migrate
 	pnpm --dir web install
-	pnpm --dir web dev
+	# Next.js only reads .env files in web/, so pass the root .env through the environment.
+	set -a && . ./.env && set +a && pnpm --dir web dev
 
 down:
 	docker compose down

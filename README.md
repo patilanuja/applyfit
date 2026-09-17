@@ -58,6 +58,8 @@ make dev
 | API | http://localhost:8000 |
 | API docs | http://localhost:8000/docs |
 
+To sign in with GitHub locally, [create an OAuth app](https://github.com/settings/applications/new) with the callback URL `http://localhost:3000/api/auth/callback/github`. Put its client ID and secret in `.env` as `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET`, and set `AUTH_SECRET` to the output of `openssl rand -base64 32`.
+
 Other targets: `make migrate`, `make test`, `make lint` and `make down`.
 
 To run ruff, mypy and prettier on every commit, install the hooks once with `uvx pre-commit install`.
