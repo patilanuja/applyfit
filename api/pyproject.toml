@@ -30,6 +30,10 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra --cov=app --cov-report=term-missing"
 
+[tool.coverage.run]
+# SQLAlchemy's async layer runs code in greenlets, which coverage must trace too.
+concurrency = ["thread", "greenlet"]
+
 [tool.ruff]
 target-version = "py312"
 

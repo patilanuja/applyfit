@@ -1,7 +1,9 @@
 import asyncio
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import jwt
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -18,9 +20,16 @@ from app.models import Base
 API_DIR = Path(__file__).resolve().parent.parent
 
 
+TEST_AUTH_SECRET = "test-secret-that-is-at-least-32-bytes-long"
+
+
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(environment="test", cors_origins="http://testserver")
+    return Settings(
+        environment="test",
+        cors_origins="http://testserver",
+        auth_secret=TEST_AUTH_SECRET,
+    )
 
 
 @pytest.fixture
@@ -61,3 +70,43 @@ def db_settings(settings: Settings, database_url: str) -> Iterator[Settings]:
     """Settings that point at the test database; every table is emptied afterwards."""
     yield settings.model_copy(update={"database_url": database_url})
     asyncio.run(_truncate_all(database_url))
+
+
+@pytest.fixture
+def api(db_settings: Settings) -> Iterator[TestClient]:
+    """A client for the app backed by the test database."""
+    with TestClient(create_app(db_settings)) as c:
+        yield c
+
+
+MakeToken = Callable[..., str]
+
+
+@pytest.fixture
+def make_token() -> MakeToken:
+    """Sign a token like the web app does. Pass a claim as None to leave it out."""
+
+    def _make(
+        sub: str = "github:1",
+        *,
+        secret: str = TEST_AUTH_SECRET,
+        ttl: int = 900,
+        **claims: object,
+    ) -> str:
+        now = int(time.time())
+        payload = {
+            "sub": sub,
+            "iss": "applyfit-web",
+            "aud": "applyfit-api",
+            "iat": now,
+            "exp": now + ttl,
+            **claims,
+        }
+        payload = {k: v for k, v in payload.items() if v is not None}
+        return jwt.encode(payload, secret, algorithm="HS256")
+
+    return _make
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
