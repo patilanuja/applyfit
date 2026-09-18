@@ -1,13 +1,13 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from app.config import Settings, get_settings
 from app.db import create_engine, create_sessionmaker
-from app.routers import health
+from app.routers import health, me
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -33,7 +33,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     app.state.settings = settings
+    # Health stays at the root for Render's health check; everything else is versioned.
     app.include_router(health.router)
+    api_v1 = APIRouter(prefix="/api/v1")
+    api_v1.include_router(me.router)
+    app.include_router(api_v1)
     return app
 
 
