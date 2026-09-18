@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +13,14 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     # Comma-separated list of allowed origins
     cors_origins: str = "http://localhost:3000"
+    # Shared with the web app, which signs API tokens with it (HS256).
+    auth_secret: SecretStr = SecretStr("")
+
+    @model_validator(mode="after")
+    def require_auth_secret_in_prod(self) -> "Settings":
+        if self.environment == "prod" and len(self.auth_secret.get_secret_value()) < 32:
+            raise ValueError("AUTH_SECRET must be at least 32 characters in prod")
+        return self
 
 
 @lru_cache

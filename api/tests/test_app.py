@@ -31,4 +31,12 @@ def test_cors_rejects_other_origins(client: TestClient) -> None:
 
 def test_settings_read_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENVIRONMENT", "prod")
+    monkeypatch.setenv("AUTH_SECRET", "x" * 32)
     assert Settings().environment == "prod"
+
+
+def test_prod_requires_a_long_auth_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "prod")
+    monkeypatch.setenv("AUTH_SECRET", "too-short")
+    with pytest.raises(ValueError, match="AUTH_SECRET"):
+        Settings()
