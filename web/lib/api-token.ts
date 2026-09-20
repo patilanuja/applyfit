@@ -25,3 +25,18 @@ export async function mintApiToken(
     .setExpirationTime(now + API_TOKEN_TTL_SECONDS)
     .sign(new TextEncoder().encode(secret));
 }
+
+/** Asks the API for a token for the shared guest account. */
+export async function fetchGuestToken(
+  apiUrl: string | undefined = process.env.NEXT_PUBLIC_API_URL,
+): Promise<string> {
+  const response = await fetch(`${apiUrl}/api/v1/auth/guest`, {
+    method: "POST",
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Guest login failed with HTTP ${response.status}`);
+  }
+  const { token } = (await response.json()) as { token: string };
+  return token;
+}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { signIn } from "@/auth";
+import { GuestButton } from "@/components/guest-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,19 +18,28 @@ async function SignInForm({
   searchParams,
 }: Pick<PageProps<"/signin">, "searchParams">) {
   // Auth.js only follows same-origin redirects, so callbackUrl is safe to pass on.
-  const { callbackUrl } = await searchParams;
+  const { callbackUrl, error } = await searchParams;
   const redirectTo = typeof callbackUrl === "string" ? callbackUrl : "/";
   return (
-    <form
-      action={async () => {
-        "use server";
-        await signIn("github", { redirectTo });
-      }}
-    >
-      <Button type="submit" className="w-full">
-        Sign in with GitHub
-      </Button>
-    </form>
+    <>
+      {error && (
+        <p role="alert" className="text-destructive text-sm">
+          {error === "CredentialsSignin"
+            ? "Guest login is unavailable right now. The API may be waking up, so try again in a minute."
+            : "Sign-in failed. Please try again."}
+        </p>
+      )}
+      <form
+        action={async () => {
+          "use server";
+          await signIn("github", { redirectTo });
+        }}
+      >
+        <Button type="submit" className="w-full">
+          Sign in with GitHub
+        </Button>
+      </form>
+    </>
   );
 }
 
@@ -42,7 +52,7 @@ export default function SignInPage({ searchParams }: PageProps<"/signin">) {
           Use your GitHub account. We only read your name, email and avatar.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-2">
         <Suspense
           fallback={
             <Button className="w-full" disabled>
@@ -52,6 +62,7 @@ export default function SignInPage({ searchParams }: PageProps<"/signin">) {
         >
           <SignInForm searchParams={searchParams} />
         </Suspense>
+        <GuestButton className="w-full" />
       </CardContent>
     </Card>
   );

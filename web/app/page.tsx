@@ -1,3 +1,7 @@
+import Link from "next/link";
+
+import { GuestButton } from "@/components/guest-button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardDescription,
@@ -34,6 +38,12 @@ export default function Home() {
           ApplyFit tracks your job applications and scores your resume against
           each job description.
         </p>
+        <div className="mt-2 flex gap-2">
+          <Link href="/signin" className={buttonVariants()}>
+            Sign in with GitHub
+          </Link>
+          <GuestButton />
+        </div>
       </section>
       <section className="grid gap-4 sm:grid-cols-3">
         {features.map((feature) => (
