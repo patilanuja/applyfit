@@ -1,0 +1,3 @@
+# Fake secrets used only by tests, reviewed and not real credentials.
+7f8424e60c131d6d716d3c41c6cbf745dd11c8910d1d307aabd843023c6aab6e:web/lib/api-token.test.ts:generic-api-key:6
+b8fdabd652a41d48227c0cda779a8695e630c018e1311eaa7fbba75255f86557:api/tests/conftest.py:generic-api-key:23
