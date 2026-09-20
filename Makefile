@@ -24,5 +24,6 @@ lint:
 	pnpm --dir web lint
 	pnpm --dir web format:check
 
+# A new .env gets a random AUTH_SECRET, which the web app and the API share.
 .env:
-	cp .env.example .env
+	sed "s|^AUTH_SECRET=$$|AUTH_SECRET=$$(openssl rand -base64 32)|" .env.example > .env
