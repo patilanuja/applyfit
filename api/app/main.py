@@ -7,7 +7,7 @@ from redis.asyncio import Redis
 
 from app.config import Settings, get_settings
 from app.db import create_engine, create_sessionmaker
-from app.routers import auth, health, me
+from app.routers import applications, auth, health, me
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -38,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1 = APIRouter(prefix="/api/v1")
     api_v1.include_router(auth.router)
     api_v1.include_router(me.router)
+    api_v1.include_router(applications.router)
     app.include_router(api_v1)
     return app
 
