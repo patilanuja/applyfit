@@ -1,7 +1,6 @@
-import Link from "next/link";
+import { Suspense } from "react";
 
-import { GuestButton } from "@/components/guest-button";
-import { buttonVariants } from "@/components/ui/button";
+import { SignInActions } from "@/components/sign-in-actions";
 import {
   Card,
   CardDescription,
@@ -38,12 +37,10 @@ export default function Home() {
           ApplyFit tracks your job applications and scores your resume against
           each job description.
         </p>
-        <div className="mt-2 flex gap-2">
-          <Link href="/signin" className={buttonVariants()}>
-            Sign in with GitHub
-          </Link>
-          <GuestButton />
-        </div>
+        {/* Reads the session cookie, so it streams in after the static shell. */}
+        <Suspense fallback={null}>
+          <SignInActions />
+        </Suspense>
       </section>
       <section className="grid gap-4 sm:grid-cols-3">
         {features.map((feature) => (
