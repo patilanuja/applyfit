@@ -1,17 +1,17 @@
 import uuid
-from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentUser
 from app.db import get_session
-from app.models import Application, User
+from app.models import Application, ApplicationStatus, User
 from app.schemas.application import (
     ApplicationCreate,
     ApplicationOut,
+    ApplicationPage,
     ApplicationUpdate,
 )
 
@@ -34,17 +34,41 @@ async def _get_own(
     return application
 
 
-@router.get("", response_model=list[ApplicationOut])
+@router.get("")
 async def list_applications(
-    user: CurrentUser, session: Session
-) -> Sequence[Application]:
-    """The user's applications, newest first."""
+    user: CurrentUser,
+    session: Session,
+    status_: Annotated[ApplicationStatus | None, Query(alias="status")] = None,
+    # No NUL characters, which Postgres can't compare against.
+    q: Annotated[str | None, Query(max_length=255, pattern=r"^[^\x00]*$")] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> ApplicationPage:
+    """The user's applications, newest first, filtered by status and search text."""
+    query = select(Application).where(Application.user_id == user.id)
+    if status_ is not None:
+        query = query.where(Application.status == status_)
+    q = q.strip() if q else None
+    if q:
+        # Case-insensitive substring match; % and _ in q are matched literally.
+        query = query.where(
+            or_(
+                Application.company.icontains(q, autoescape=True),
+                Application.role.icontains(q, autoescape=True),
+            )
+        )
+    total = await session.scalar(select(func.count()).select_from(query.subquery()))
     result = await session.scalars(
-        select(Application)
-        .where(Application.user_id == user.id)
-        .order_by(Application.created_at.desc(), Application.id)
+        query.order_by(Application.created_at.desc(), Application.id)
+        .limit(limit)
+        .offset(offset)
     )
-    return result.all()
+    return ApplicationPage(
+        items=[ApplicationOut.model_validate(a) for a in result],
+        total=total or 0,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.post("", response_model=ApplicationOut, status_code=status.HTTP_201_CREATED)

@@ -79,3 +79,10 @@ class ApplicationOut(BaseModel):
     notes: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class ApplicationPage(BaseModel):
+    items: list[ApplicationOut]
+    total: int
+    limit: int
+    offset: int
