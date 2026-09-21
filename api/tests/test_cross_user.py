@@ -48,3 +48,20 @@ def test_profile_update_changes_only_that_user(
     _me(api, make_token("github:1", name="Ada L."))
 
     assert _me(api, make_token("github:2", name="Bob")) == bob
+
+
+def test_applications_are_private(api: TestClient, make_token: MakeToken) -> None:
+    ada = bearer(make_token("github:1"))
+    bob = bearer(make_token("github:2"))
+    created = api.post(
+        "/api/v1/applications", json={"company": "Acme", "role": "Dev"}, headers=ada
+    ).json()
+    url = f"/api/v1/applications/{created['id']}"
+
+    assert api.get("/api/v1/applications", headers=bob).json()["total"] == 0
+    assert api.patch(url, json={"notes": "mine now"}, headers=bob).status_code == 404
+    assert api.delete(url, headers=bob).status_code == 404
+
+    # Ada's application is untouched.
+    page = api.get("/api/v1/applications", headers=ada).json()
+    assert page["items"] == [created]
