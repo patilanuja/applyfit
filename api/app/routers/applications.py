@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentUser
 from app.db import get_session
-from app.models import Application, ApplicationStatus, User
+from app.models import Application, ApplicationStatus, StatusEvent, User
 from app.schemas.application import (
     ApplicationCreate,
     ApplicationOut,
@@ -21,14 +21,22 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 async def _get_own(
-    session: AsyncSession, user: User, application_id: uuid.UUID
+    session: AsyncSession,
+    user: User,
+    application_id: uuid.UUID,
+    *,
+    for_update: bool = False,
 ) -> Application:
-    """The user's application; another user's id is a 404, as if it didn't exist."""
-    application = await session.scalar(
-        select(Application).where(
-            Application.id == application_id, Application.user_id == user.id
-        )
+    """The user's application; another user's id is a 404, as if it didn't exist.
+
+    for_update locks the row until commit, so concurrent updates run one at a time.
+    """
+    query = select(Application).where(
+        Application.id == application_id, Application.user_id == user.id
     )
+    if for_update:
+        query = query.with_for_update()
+    application = await session.scalar(query)
     if application is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Application not found")
     return application
@@ -77,6 +85,8 @@ async def create_application(
 ) -> Application:
     application = Application(user_id=user.id, **body.model_dump())
     session.add(application)
+    await session.flush()
+    session.add(StatusEvent(application_id=application.id, to_status=body.status))
     await session.commit()
     # Load the timestamps the database filled in.
     await session.refresh(application)
@@ -90,9 +100,19 @@ async def update_application(
     user: CurrentUser,
     session: Session,
 ) -> Application:
-    """Change only the fields sent."""
-    application = await _get_own(session, user, application_id)
-    for field, value in body.model_dump(exclude_unset=True).items():
+    """Change only the fields sent; a new status is logged as a status event."""
+    # Locked, so two status changes at once both see the status they change from.
+    application = await _get_own(session, user, application_id, for_update=True)
+    changes = body.model_dump(exclude_unset=True)
+    if "status" in changes and changes["status"] != application.status:
+        session.add(
+            StatusEvent(
+                application_id=application.id,
+                from_status=application.status,
+                to_status=changes["status"],
+            )
+        )
+    for field, value in changes.items():
         setattr(application, field, value)
     await session.commit()
     await session.refresh(application)
