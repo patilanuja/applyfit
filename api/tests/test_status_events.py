@@ -1,0 +1,170 @@
+import asyncio
+import uuid
+from typing import Any
+
+import httpx2 as httpx
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from app.config import Settings
+from app.main import create_app
+from app.models import StatusEvent
+from tests.conftest import MakeToken, bearer
+
+URL = "/api/v1/applications"
+
+Event = tuple[str | None, str]
+
+
+@pytest.fixture
+def auth(make_token: MakeToken) -> dict[str, str]:
+    return bearer(make_token("github:1"))
+
+
+async def _fetch_events(database_url: str, application_id: str) -> list[Event]:
+    engine = create_async_engine(database_url)
+    async with engine.connect() as conn:
+        rows = await conn.execute(
+            select(StatusEvent.from_status, StatusEvent.to_status)
+            .where(StatusEvent.application_id == uuid.UUID(application_id))
+            .order_by(StatusEvent.changed_at)
+        )
+        events = [(f.value if f else None, t.value) for f, t in rows]
+    await engine.dispose()
+    return events
+
+
+def _events(database_url: str, application_id: str) -> list[Event]:
+    return asyncio.run(_fetch_events(database_url, application_id))
+
+
+def _create(api: TestClient, auth: dict[str, str], **fields: Any) -> str:
+    body = {"company": "Acme", "role": "Engineer", **fields}
+    response = api.post(URL, json=body, headers=auth)
+    assert response.status_code == 201
+    application_id: str = response.json()["id"]
+    return application_id
+
+
+def _patch(
+    api: TestClient, auth: dict[str, str], application_id: str, **fields: Any
+) -> None:
+    response = api.patch(f"{URL}/{application_id}", json=fields, headers=auth)
+    assert response.status_code == 200
+
+
+def test_create_logs_the_first_status(
+    api: TestClient, auth: dict[str, str], database_url: str
+) -> None:
+    saved = _create(api, auth)
+    applied = _create(api, auth, status="applied")
+
+    assert _events(database_url, saved) == [(None, "saved")]
+    assert _events(database_url, applied) == [(None, "applied")]
+
+
+def test_each_status_change_is_logged_in_order(
+    api: TestClient, auth: dict[str, str], database_url: str
+) -> None:
+    application_id = _create(api, auth)
+
+    _patch(api, auth, application_id, status="applied")
+    _patch(api, auth, application_id, status="interview", notes="Round 1 booked")
+
+    assert _events(database_url, application_id) == [
+        (None, "saved"),
+        ("saved", "applied"),
+        ("applied", "interview"),
+    ]
+
+
+def test_unchanged_status_is_not_logged(
+    api: TestClient, auth: dict[str, str], database_url: str
+) -> None:
+    application_id = _create(api, auth)
+
+    _patch(api, auth, application_id, status="saved")
+    _patch(api, auth, application_id, notes="Recruiter replied")
+
+    assert _events(database_url, application_id) == [(None, "saved")]
+
+
+def test_rejected_update_logs_nothing(
+    api: TestClient, auth: dict[str, str], database_url: str
+) -> None:
+    application_id = _create(api, auth)
+
+    response = api.patch(
+        f"{URL}/{application_id}",
+        json={"status": "offer", "company": ""},
+        headers=auth,
+    )
+
+    assert response.status_code == 422
+    assert _events(database_url, application_id) == [(None, "saved")]
+
+
+def test_deleting_an_application_deletes_its_events(
+    api: TestClient, auth: dict[str, str], database_url: str
+) -> None:
+    application_id = _create(api, auth)
+    _patch(api, auth, application_id, status="applied")
+
+    api.delete(f"{URL}/{application_id}", headers=auth)
+
+    assert _events(database_url, application_id) == []
+
+
+def test_another_users_patch_logs_nothing(
+    api: TestClient,
+    auth: dict[str, str],
+    make_token: MakeToken,
+    database_url: str,
+) -> None:
+    application_id = _create(api, auth)
+    other = bearer(make_token("github:2"))
+
+    response = api.patch(
+        f"{URL}/{application_id}", json={"status": "offer"}, headers=other
+    )
+
+    assert response.status_code == 404
+    assert _events(database_url, application_id) == [(None, "saved")]
+
+
+def test_concurrent_status_changes_form_one_chain(
+    db_settings: Settings, make_token: MakeToken, database_url: str
+) -> None:
+    """Two status changes at once: the second must start from the first's status."""
+
+    async def run() -> list[list[Event]]:
+        app = create_app(db_settings)
+        auth = bearer(make_token())
+        histories = []
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+            ) as client,
+        ):
+            # Without the row lock, most rounds interleave; a few rounds catch it.
+            for _ in range(5):
+                created = await client.post(
+                    URL, json={"company": "Acme", "role": "Engineer"}, headers=auth
+                )
+                application_id = created.json()["id"]
+                url = f"{URL}/{application_id}"
+                await asyncio.gather(
+                    client.patch(url, json={"status": "applied"}, headers=auth),
+                    client.patch(url, json={"status": "interview"}, headers=auth),
+                )
+                histories.append(await _fetch_events(database_url, application_id))
+        return histories
+
+    for events in asyncio.run(run()):
+        assert len(events) == 3
+        assert events[0] == (None, "saved")
+        # Each change starts where the previous one ended.
+        assert events[2][0] == events[1][1]
