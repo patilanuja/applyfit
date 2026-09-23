@@ -7,6 +7,7 @@ from redis.asyncio import Redis
 
 from app.config import Settings, get_settings
 from app.db import create_engine, create_sessionmaker
+from app.errors import ERROR_RESPONSES, add_error_handlers
 from app.routers import applications, auth, health, me
 
 
@@ -33,9 +34,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     app.state.settings = settings
+    add_error_handlers(app)
     # Health stays at the root for Render's health check; everything else is versioned.
     app.include_router(health.router)
-    api_v1 = APIRouter(prefix="/api/v1")
+    api_v1 = APIRouter(prefix="/api/v1", responses=ERROR_RESPONSES)
     api_v1.include_router(auth.router)
     api_v1.include_router(me.router)
     api_v1.include_router(applications.router)

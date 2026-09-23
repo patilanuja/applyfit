@@ -1,6 +1,6 @@
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Self
+from typing import Annotated
 
 from pydantic import (
     AfterValidator,
@@ -8,7 +8,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
-    model_validator,
+    field_validator,
 )
 
 from app.models import ApplicationStatus
@@ -58,12 +58,13 @@ class ApplicationUpdate(BaseModel):
     follow_up_on: date | None = None
     notes: Notes | None = None
 
-    @model_validator(mode="after")
-    def required_fields_not_null(self) -> Self:
-        for field in ("company", "role", "status"):
-            if field in self.model_fields_set and getattr(self, field) is None:
-                raise ValueError(f"{field} cannot be null")
-        return self
+    # Runs only for fields that were sent, so the error names the field.
+    @field_validator("company", "role", "status")
+    @classmethod
+    def required_fields_not_null[T](cls, value: T | None) -> T:
+        if value is None:
+            raise ValueError("cannot be null")
+        return value
 
 
 class ApplicationOut(BaseModel):
