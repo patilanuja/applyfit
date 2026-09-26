@@ -1,4 +1,4 @@
-.PHONY: dev down migrate test lint
+.PHONY: dev down migrate test lint api-client
 
 # Start Postgres, Redis, Ollama and the API in Docker, then the web app on the host.
 dev: .env
@@ -23,6 +23,11 @@ lint:
 	cd api && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests
 	pnpm --dir web lint
 	pnpm --dir web format:check
+
+# Regenerate the web app's typed API client from the API's OpenAPI spec.
+api-client:
+	cd api && uv run python -m scripts.export_openapi ../web/lib/api/openapi.json
+	pnpm --dir web api:generate
 
 # A new .env gets a random AUTH_SECRET, which the web app and the API share.
 .env:

@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "api:generate": "openapi-typescript lib/api/openapi.json -o lib/api/schema.d.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -20,6 +21,7 @@
     "lucide-react": "^1.93.0",
     "next": "16.5.3",
     "next-auth": "5.0.0-beta.32",
+    "openapi-fetch": "^0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "^4.24.1",
@@ -33,6 +35,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "eslint-config-prettier": "10.2.0",
+    "openapi-typescript": "^7.13.0",
     "prettier": "3.10.3",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
