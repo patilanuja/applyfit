@@ -26,7 +26,7 @@ jobs:
         with:
           working-directory: api
           enable-cache: true
-          cache-dependency-glob: api/uv.lock
+          cache-dependency-glob: uv.lock
       - run: uv sync --locked
       - name: Lint
         run: |
@@ -64,6 +64,39 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
+
+  client:
+    name: API client
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          working-directory: api
+          enable-cache: true
+          # Relative to working-directory.
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+        working-directory: api
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - name: Regenerate
+        run: make api-client
+      - name: Fail if the committed client is out of date
+        run: |
+          if [ -n "$(git status --porcelain -- web/lib/api)" ]; then
+            echo "::error::The API client is out of date. Run 'make api-client' and commit the result."
+            git diff -- web/lib/api
+            exit 1
+          fi
 
   secrets:
     name: Secret scan
