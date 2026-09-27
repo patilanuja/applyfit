@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "./api/client";
-import { type Application, formatDate, listApplications } from "./applications";
+import {
+  type Application,
+  formatDate,
+  listApplications,
+  readApplicationForm,
+} from "./applications";
 
 function application(n: number): Application {
   return {
@@ -81,5 +86,81 @@ describe("formatDate", () => {
   it("prints the calendar day in any time zone", () => {
     expect(formatDate("2026-10-03")).toBe("Oct 3");
     expect(formatDate("2026-01-01")).toBe("Jan 1");
+  });
+});
+
+function form(fields: Record<string, string>) {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) {
+    data.set(name, value);
+  }
+  return data;
+}
+
+describe("readApplicationForm", () => {
+  const filled = {
+    company: "Acme",
+    role: "Engineer",
+    status: "applied",
+    job_url: " https://acme.test/jobs/1 ",
+    follow_up_on: "2026-10-03",
+    job_description: "Build things.",
+    notes: "Referred by Sam.",
+  };
+
+  it("turns a filled form into the request body", () => {
+    const { errors, body } = readApplicationForm(form(filled));
+
+    expect(errors).toEqual({});
+    expect(body).toEqual({ ...filled, job_url: "https://acme.test/jobs/1" });
+  });
+
+  it("sends blank optional fields as null, so an edit clears them", () => {
+    const { body } = readApplicationForm(
+      form({
+        ...filled,
+        job_url: "",
+        follow_up_on: "",
+        job_description: "  ",
+        notes: "\n",
+      }),
+    );
+
+    expect(body).toMatchObject({
+      job_url: null,
+      follow_up_on: null,
+      job_description: null,
+      notes: null,
+    });
+  });
+
+  it("asks for the company and role, and an http link", () => {
+    const { values, errors } = readApplicationForm(
+      form({ ...filled, company: " ", role: "", job_url: "acme.test/jobs" }),
+    );
+
+    expect(errors).toEqual({
+      company: "Enter the company.",
+      role: "Enter the role.",
+      job_url: "Enter a link that starts with http:// or https://.",
+    });
+    // What was typed comes back, so the form can show it again.
+    expect(values.job_url).toBe("acme.test/jobs");
+  });
+
+  it("keeps line breaks as typed, not as the browser sends them", () => {
+    const { body } = readApplicationForm(
+      form({ ...filled, notes: "one\r\ntwo\rthree" }),
+    );
+
+    expect(body.notes).toBe("one\ntwo\nthree");
+  });
+
+  it("accepts an http link in any case", () => {
+    const { errors } = readApplicationForm(
+      form({ ...filled, job_url: "HTTPS://acme.test" }),
+    );
+
+    expect(errors).toEqual({});
   });
 });

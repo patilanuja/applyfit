@@ -4,9 +4,18 @@ import { refresh } from "next/cache";
 
 import { auth } from "@/auth";
 import { createApiClient } from "@/lib/api/client";
-import type { ApplicationStatus } from "@/lib/applications";
+import {
+  type ApplicationStatus,
+  type FormErrors,
+  type FormValues,
+  readApplicationForm,
+} from "@/lib/applications";
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
+
+export type SaveResult =
+  | { ok: true }
+  | { ok: false; message: string; errors: FormErrors; values: FormValues };
 
 /** Moves an application to another column; the API logs it as a status event. */
 export async function moveApplication(
@@ -31,6 +40,59 @@ export async function moveApplication(
   refresh();
   if (error) {
     return { ok: false, message: error.error.message };
+  }
+  return { ok: true };
+}
+
+/** Creates an application, or with an `id` replaces its fields with the form's. */
+export async function saveApplication(
+  id: string | null,
+  formData: FormData,
+): Promise<SaveResult> {
+  const { values, errors, body } = readApplicationForm(formData);
+  const fail = (message: string, errors: FormErrors = {}): SaveResult => ({
+    ok: false,
+    message,
+    errors,
+    values,
+  });
+  if (Object.keys(errors).length > 0) {
+    return fail("Check the highlighted fields.", errors);
+  }
+
+  const session = await auth();
+  if (!session?.apiToken) {
+    return fail("You're signed out. Sign in again.");
+  }
+  const api = createApiClient(session.apiToken);
+  let error;
+  try {
+    ({ error } = id
+      ? await api.PATCH("/api/v1/applications/{application_id}", {
+          params: { path: { application_id: id } },
+          body,
+        })
+      : await api.POST("/api/v1/applications", { body }));
+  } catch {
+    return fail("The API didn't respond. Try again.");
+  }
+  // Even after a refusal: the application may have been deleted elsewhere.
+  refresh();
+  if (error) {
+    // The API names fields as the form does, so its details land on them.
+    const details = error.error.details ?? [];
+    if (details.length === 0) {
+      return fail(error.error.message);
+    }
+    return fail(
+      "Check the highlighted fields.",
+      Object.fromEntries(
+        details.map((d) => [
+          d.field,
+          d.message.charAt(0).toUpperCase() + d.message.slice(1),
+        ]),
+      ),
+    );
   }
   return { ok: true };
 }

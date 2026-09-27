@@ -9,8 +9,12 @@ import {
   useState,
 } from "react";
 
+import { Plus } from "lucide-react";
+
 import { moveApplication } from "@/app/board/actions";
 import { ApplicationCard } from "@/components/application-card";
+import { ApplicationDialog } from "@/components/application-dialog";
+import { Button } from "@/components/ui/button";
 import {
   type Application,
   type ApplicationStatus,
@@ -37,6 +41,11 @@ export function ApplicationBoard({
   // The error stays until the next move; successful moves are only read out.
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
+  // Kept after closing, so the title doesn't change while the dialog fades out.
+  const [dialog, setDialog] = useState<{
+    open: boolean;
+    application?: Application;
+  }>({ open: false });
 
   // A moved card mounts in another list, so focus has to follow it there.
   const refocus = useRef<string | null>(null);
@@ -70,7 +79,21 @@ export function ApplicationBoard({
     });
   }
 
-  function moveByKey(event: KeyboardEvent, application: Application) {
+  function saved() {
+    if (dialog.application) {
+      // Its status may have changed, which moves it to another column.
+      refocus.current = dialog.application.id;
+    }
+    setDialog({ ...dialog, open: false });
+    setAnnouncement("Application saved.");
+  }
+
+  function cardKeys(event: KeyboardEvent, application: Application) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      setDialog({ open: true, application });
+      return;
+    }
     const step = KEY_STEPS[event.key];
     const index = STATUSES.findIndex((s) => s.value === application.status);
     const target = step && STATUSES[index + step];
@@ -82,93 +105,119 @@ export function ApplicationBoard({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <p role="alert" className="text-destructive text-sm empty:hidden">
-        {error}
-      </p>
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
-      <p id="move-hint" className="sr-only">
-        Drag to another column, or press the left or right arrow key.
-      </p>
-      {/* Phones scroll sideways one column at a time; wide screens show all five. */}
-      <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
-        {STATUSES.map((status) => {
-          const column = shown?.filter((a) => a.status === status.value);
-          return (
-            <section
-              key={status.value}
-              aria-labelledby={`column-${status.value}`}
-              className="flex w-64 shrink-0 snap-start flex-col gap-2 lg:w-auto"
-              onDragOver={(event) => {
-                if (dragged) {
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = "move";
-                  setOver(status.value);
-                }
-              }}
-              onDragLeave={(event) => {
-                if (
-                  !event.currentTarget.contains(event.relatedTarget as Node)
-                ) {
-                  setOver(null);
-                }
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                if (dragged) {
-                  move(dragged, status.value);
-                }
-                setDragged(null);
-                setOver(null);
-              }}
-            >
-              <h2
-                id={`column-${status.value}`}
-                className="flex items-baseline justify-between px-1 text-sm font-medium"
-              >
-                {status.label}
-                {column && (
-                  <span className="text-muted-foreground font-normal tabular-nums">
-                    {column.length}
-                  </span>
-                )}
-              </h2>
-              <ul
-                aria-busy={!column}
-                data-over={over === status.value || undefined}
-                className="bg-muted/60 data-over:bg-muted data-over:ring-ring/50 flex min-h-40 flex-1 flex-col gap-2 rounded-xl p-2 transition-colors aria-busy:animate-pulse data-over:ring-2"
-              >
-                {column?.map((application) => (
-                  <li
-                    key={application.id}
-                    data-application-id={application.id}
-                    tabIndex={0}
-                    aria-describedby="move-hint"
-                    draggable
-                    onDragStart={(event) => {
-                      event.dataTransfer.effectAllowed = "move";
-                      // Firefox only starts a drag that carries some data.
-                      event.dataTransfer.setData("text/plain", application.id);
-                      setDragged(application);
-                    }}
-                    onDragEnd={() => {
-                      setDragged(null);
-                      setOver(null);
-                    }}
-                    onKeyDown={(event) => moveByKey(event, application)}
-                    className="focus-visible:ring-ring/50 cursor-grab rounded-lg outline-none focus-visible:ring-3 active:cursor-grabbing data-dragging:opacity-50"
-                    data-dragging={dragged?.id === application.id || undefined}
-                  >
-                    <ApplicationCard application={application} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">
+          Applications
+        </h1>
+        <Button disabled={!shown} onClick={() => setDialog({ open: true })}>
+          <Plus data-icon="inline-start" />
+          Add application
+        </Button>
       </div>
+      <div className="flex flex-col gap-3">
+        <p role="alert" className="text-destructive text-sm empty:hidden">
+          {error}
+        </p>
+        <p role="status" className="sr-only">
+          {announcement}
+        </p>
+        <p id="move-hint" className="sr-only">
+          Press Enter to edit. Drag to another column, or press the left or
+          right arrow key.
+        </p>
+        {/* Phones scroll sideways one column at a time; wide screens show all five. */}
+        <div className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
+          {STATUSES.map((status) => {
+            const column = shown?.filter((a) => a.status === status.value);
+            return (
+              <section
+                key={status.value}
+                aria-labelledby={`column-${status.value}`}
+                className="flex w-64 shrink-0 snap-start flex-col gap-2 lg:w-auto"
+                onDragOver={(event) => {
+                  if (dragged) {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    setOver(status.value);
+                  }
+                }}
+                onDragLeave={(event) => {
+                  if (
+                    !event.currentTarget.contains(event.relatedTarget as Node)
+                  ) {
+                    setOver(null);
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (dragged) {
+                    move(dragged, status.value);
+                  }
+                  setDragged(null);
+                  setOver(null);
+                }}
+              >
+                <h2
+                  id={`column-${status.value}`}
+                  className="flex items-baseline justify-between px-1 text-sm font-medium"
+                >
+                  {status.label}
+                  {column && (
+                    <span className="text-muted-foreground font-normal tabular-nums">
+                      {column.length}
+                    </span>
+                  )}
+                </h2>
+                <ul
+                  aria-busy={!column}
+                  data-over={over === status.value || undefined}
+                  className="bg-muted/60 data-over:bg-muted data-over:ring-ring/50 flex min-h-40 flex-1 flex-col gap-2 rounded-xl p-2 transition-colors aria-busy:animate-pulse data-over:ring-2"
+                >
+                  {column?.map((application) => (
+                    <li key={application.id}>
+                      <div
+                        role="button"
+                        data-application-id={application.id}
+                        tabIndex={0}
+                        aria-describedby="move-hint"
+                        draggable
+                        onDragStart={(event) => {
+                          event.dataTransfer.effectAllowed = "move";
+                          // Firefox only starts a drag that carries some data.
+                          event.dataTransfer.setData(
+                            "text/plain",
+                            application.id,
+                          );
+                          setDragged(application);
+                        }}
+                        onDragEnd={() => {
+                          setDragged(null);
+                          setOver(null);
+                        }}
+                        onClick={() => setDialog({ open: true, application })}
+                        onKeyDown={(event) => cardKeys(event, application)}
+                        className="focus-visible:ring-ring/50 cursor-grab rounded-lg outline-none focus-visible:ring-3 active:cursor-grabbing data-dragging:opacity-50"
+                        data-dragging={
+                          dragged?.id === application.id || undefined
+                        }
+                      >
+                        <ApplicationCard application={application} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      </div>
+      <ApplicationDialog
+        open={dialog.open}
+        application={dialog.application}
+        onOpenChange={(open) => setDialog({ ...dialog, open })}
+        savedAction={saved}
+      />
     </div>
   );
 }

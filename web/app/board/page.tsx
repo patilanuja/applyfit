@@ -25,14 +25,9 @@ async function Board() {
 
 export default function BoardPage() {
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">
-        Applications
-      </h1>
-      {/* Reads the session cookie, so it streams in after the static shell. */}
-      <Suspense fallback={<ApplicationBoard />}>
-        <Board />
-      </Suspense>
-    </div>
+    // Reads the session cookie, so it streams in after the static shell.
+    <Suspense fallback={<ApplicationBoard />}>
+      <Board />
+    </Suspense>
   );
 }

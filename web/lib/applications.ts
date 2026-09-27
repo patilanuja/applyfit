@@ -47,3 +47,56 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 export function formatDate(value: string): string {
   return dateFormat.format(new Date(value));
 }
+
+/** The dialog's form fields, named as the API names them. */
+export const FORM_FIELDS = [
+  "company",
+  "role",
+  "status",
+  "job_url",
+  "follow_up_on",
+  "job_description",
+  "notes",
+] as const;
+export type FormField = (typeof FORM_FIELDS)[number];
+export type FormValues = Record<FormField, string>;
+export type FormErrors = Partial<Record<FormField, string>>;
+
+const optional = (value: string) => value.trim() || null;
+
+/**
+ * Reads the dialog's form into the API's request body. Checks up front what
+ * the API would reject with a message that's harder to act on.
+ */
+export function readApplicationForm(formData: FormData) {
+  // Browsers send textarea line breaks as CRLF; keep them as typed.
+  const values = Object.fromEntries(
+    FORM_FIELDS.map((field) => [
+      field,
+      String(formData.get(field) ?? "").replace(/\r\n?/g, "\n"),
+    ]),
+  ) as FormValues;
+
+  const errors: FormErrors = {};
+  if (!values.company.trim()) {
+    errors.company = "Enter the company.";
+  }
+  if (!values.role.trim()) {
+    errors.role = "Enter the role.";
+  }
+  const jobUrl = optional(values.job_url);
+  if (jobUrl && !/^https?:\/\/[^\s/]+/i.test(jobUrl)) {
+    errors.job_url = "Enter a link that starts with http:// or https://.";
+  }
+
+  const body: components["schemas"]["ApplicationCreate"] = {
+    company: values.company,
+    role: values.role,
+    status: values.status as ApplicationStatus,
+    job_url: jobUrl,
+    follow_up_on: optional(values.follow_up_on),
+    job_description: optional(values.job_description),
+    notes: optional(values.notes),
+  };
+  return { values, errors, body };
+}
