@@ -21,6 +21,12 @@ export async function UserMenu() {
 
   return (
     <div className="flex items-center gap-3 text-sm">
+      <Link
+        href="/board"
+        className={buttonVariants({ variant: "ghost", size: "sm" })}
+      >
+        Board
+      </Link>
       {user.image && (
         <Image
           src={user.image}
