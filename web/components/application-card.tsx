@@ -4,7 +4,7 @@ import { type Application, formatDate } from "@/lib/applications";
 
 export function ApplicationCard({ application }: { application: Application }) {
   return (
-    <article className="bg-card text-card-foreground ring-foreground/10 flex flex-col gap-1 rounded-lg p-3 text-sm shadow-xs ring-1">
+    <article className="bg-card text-card-foreground ring-foreground/10 hover:ring-foreground/25 flex flex-col gap-1 rounded-lg p-3 text-sm shadow-xs ring-1 transition-shadow hover:shadow-sm">
       <h3 className="truncate font-medium">{application.company}</h3>
       <p className="text-muted-foreground line-clamp-2">{application.role}</p>
       {application.follow_up_on && (

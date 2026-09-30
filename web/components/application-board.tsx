@@ -23,6 +23,15 @@ import {
 
 type Move = { id: string; status: ApplicationStatus };
 
+// A marker per stage, so the columns can be told apart at a glance.
+const STATUS_DOTS: Record<ApplicationStatus, string> = {
+  saved: "bg-zinc-400",
+  applied: "bg-sky-600",
+  interview: "bg-amber-500",
+  offer: "bg-emerald-600",
+  rejected: "bg-rose-500",
+};
+
 // Arrow keys move a focused card one column over.
 const KEY_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
 
@@ -106,14 +115,27 @@ export function ApplicationBoard({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="font-heading text-2xl font-[630] tracking-tight sm:text-3xl">
           Applications
         </h1>
-        <Button disabled={!shown} onClick={() => setDialog({ open: true })}>
-          <Plus data-icon="inline-start" />
-          Add application
-        </Button>
+        <div className="flex items-center gap-4">
+          {shown && (
+            <p className="text-muted-foreground text-sm tabular-nums">
+              {shown.length === 1
+                ? "1 application"
+                : `${shown.length} applications`}
+            </p>
+          )}
+          <Button
+            size="lg"
+            disabled={!shown}
+            onClick={() => setDialog({ open: true })}
+          >
+            <Plus data-icon="inline-start" />
+            Add application
+          </Button>
+        </div>
       </div>
       <div className="flex flex-col gap-3">
         <p role="alert" className="text-destructive text-sm empty:hidden">
@@ -160,9 +182,13 @@ export function ApplicationBoard({
               >
                 <h2
                   id={`column-${status.value}`}
-                  className="flex items-baseline justify-between px-1 text-sm font-medium"
+                  className="flex items-center gap-2 px-1 text-sm font-medium"
                 >
-                  {status.label}
+                  <span
+                    aria-hidden
+                    className={`size-2 rounded-full ${STATUS_DOTS[status.value]}`}
+                  />
+                  <span className="flex-1">{status.label}</span>
                   {column && (
                     <span className="text-muted-foreground font-normal tabular-nums">
                       {column.length}
@@ -174,6 +200,11 @@ export function ApplicationBoard({
                   data-over={over === status.value || undefined}
                   className="bg-muted/60 data-over:bg-muted data-over:ring-ring/50 flex min-h-40 flex-1 flex-col gap-2 rounded-xl p-2 transition-colors aria-busy:animate-pulse data-over:ring-2"
                 >
+                  {column?.length === 0 && (
+                    <li className="text-muted-foreground px-2 py-6 text-center text-xs">
+                      No applications
+                    </li>
+                  )}
                   {column?.map((application) => (
                     <li key={application.id}>
                       <div

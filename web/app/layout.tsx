@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Public_Sans } from "next/font/google";
 import { UserMenu } from "@/components/user-menu";
 import "./globals.css";
 
-const geistSans = Geist({
+const publicSans = Public_Sans({
   variable: "--font-sans",
   subsets: ["latin"],
 });
@@ -25,12 +25,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${publicSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
         <header className="border-b">
-          <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-4">
-            <Link href="/" className="font-heading text-lg font-semibold">
+          <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4">
+            <Link href="/" className="font-heading text-lg font-[630]">
               ApplyFit
             </Link>
             {/* Reads the session cookie, so it streams in after the static shell. */}
@@ -39,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Suspense>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">
           {children}
         </main>
       </body>

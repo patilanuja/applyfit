@@ -1,12 +1,6 @@
 import { Suspense } from "react";
 
 import { SignInActions } from "@/components/sign-in-actions";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 
 const features = [
   {
@@ -28,12 +22,12 @@ const features = [
 
 export default function Home() {
   return (
-    <div className="flex flex-col gap-8">
-      <section className="flex flex-col gap-2">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+    <div className="flex flex-col gap-14 sm:gap-20">
+      <section className="flex max-w-3xl flex-col gap-4 pt-4 sm:pt-10">
+        <h1 className="font-heading text-4xl leading-[1.08] font-[630] tracking-tight text-balance sm:text-6xl">
           Know how well you fit before you apply
         </h1>
-        <p className="text-muted-foreground max-w-2xl">
+        <p className="text-muted-foreground max-w-xl text-lg text-pretty">
           ApplyFit tracks your job applications and scores your resume against
           each job description.
         </p>
@@ -42,16 +36,16 @@ export default function Home() {
           <SignInActions />
         </Suspense>
       </section>
-      <section className="grid gap-4 sm:grid-cols-3">
+      <dl className="grid gap-8 sm:grid-cols-3 sm:gap-10">
         {features.map((feature) => (
-          <Card key={feature.title}>
-            <CardHeader>
-              <CardTitle>{feature.title}</CardTitle>
-              <CardDescription>{feature.description}</CardDescription>
-            </CardHeader>
-          </Card>
+          <div key={feature.title} className="flex flex-col gap-1.5">
+            <dt className="font-[630]">{feature.title}</dt>
+            <dd className="text-muted-foreground text-pretty">
+              {feature.description}
+            </dd>
+          </div>
         ))}
-      </section>
+      </dl>
     </div>
   );
 }

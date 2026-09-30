@@ -12,19 +12,19 @@ export async function SignInActions() {
   const session = await auth();
   if (session?.user) {
     return (
-      <div className="mt-2 flex gap-2">
-        <Link href="/board" className={buttonVariants()}>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Link href="/board" className={buttonVariants({ size: "lg" })}>
           Open your board
         </Link>
       </div>
     );
   }
   return (
-    <div className="mt-2 flex gap-2">
-      <Link href="/signin" className={buttonVariants()}>
+    <div className="mt-2 flex flex-wrap gap-2">
+      <Link href="/signin" className={buttonVariants({ size: "lg" })}>
         Sign in with GitHub
       </Link>
-      <GuestButton />
+      <GuestButton size="lg" />
     </div>
   );
 }

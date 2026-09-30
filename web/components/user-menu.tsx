@@ -20,10 +20,13 @@ export async function UserMenu() {
   }
 
   return (
-    <div className="flex items-center gap-3 text-sm">
+    <div className="flex items-center gap-2 text-[15px]">
       <Link
         href="/board"
-        className={buttonVariants({ variant: "ghost", size: "sm" })}
+        className={buttonVariants({
+          variant: "ghost",
+          className: "text-[15px]",
+        })}
       >
         Board
       </Link>
@@ -36,10 +39,15 @@ export async function UserMenu() {
           className="rounded-full"
         />
       )}
-      <span className="hidden sm:inline">{user.name}</span>
+      <span className="text-muted-foreground hidden sm:inline">
+        {user.name}
+      </span>
       <Link
         href="/signout"
-        className={buttonVariants({ variant: "ghost", size: "sm" })}
+        className={buttonVariants({
+          variant: "ghost",
+          className: "text-[15px]",
+        })}
       >
         Sign out
       </Link>

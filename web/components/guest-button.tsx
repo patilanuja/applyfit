@@ -1,10 +1,17 @@
+import type { VariantProps } from "class-variance-authority";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 
 import { signIn } from "@/auth";
-import { Button } from "@/components/ui/button";
+import { Button, type buttonVariants } from "@/components/ui/button";
 
-export function GuestButton({ className }: { className?: string }) {
+export function GuestButton({
+  className,
+  size,
+}: {
+  className?: string;
+  size?: VariantProps<typeof buttonVariants>["size"];
+}) {
   return (
     <form
       action={async () => {
@@ -20,7 +27,7 @@ export function GuestButton({ className }: { className?: string }) {
         }
       }}
     >
-      <Button type="submit" variant="outline" className={className}>
+      <Button type="submit" variant="outline" size={size} className={className}>
         Try as guest
       </Button>
     </form>
