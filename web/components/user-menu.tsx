@@ -30,6 +30,15 @@ export async function UserMenu() {
       >
         Board
       </Link>
+      <Link
+        href="/resume"
+        className={buttonVariants({
+          variant: "ghost",
+          className: "text-[15px]",
+        })}
+      >
+        Resume
+      </Link>
       {user.image && (
         <Image
           src={user.image}

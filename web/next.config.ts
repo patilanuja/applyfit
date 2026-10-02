@@ -4,6 +4,12 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    serverActions: {
+      // Resume uploads: the API allows 2 MB, plus room for the form around it.
+      bodySizeLimit: "3mb",
+    },
+  },
   images: {
     // GitHub profile pictures shown in the header.
     remotePatterns: [
