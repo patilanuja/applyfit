@@ -8,7 +8,7 @@ from redis.asyncio import Redis
 from app.config import Settings, get_settings
 from app.db import create_engine, create_sessionmaker
 from app.errors import ERROR_RESPONSES, add_error_handlers
-from app.routers import applications, auth, health, me
+from app.routers import applications, auth, health, me, resumes
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -26,6 +26,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await engine.dispose()
 
     app = FastAPI(title="ApplyFit API", version="0.1.0", lifespan=lifespan)
+    # Added before CORS, so CORS wraps it and its errors carry CORS headers too.
+    app.middleware("http")(resumes.limit_upload_size)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins.split(","),
@@ -41,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(auth.router)
     api_v1.include_router(me.router)
     api_v1.include_router(applications.router)
+    api_v1.include_router(resumes.router)
     app.include_router(api_v1)
     return app
 

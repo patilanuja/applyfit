@@ -28,11 +28,17 @@ def _error(
     )
 
 
+def http_error_response(
+    status_code: int, message: str, headers: Mapping[str, str] | None = None
+) -> JSONResponse:
+    """An error whose code is the status phrase: 404 -> "not_found"."""
+    code = HTTPStatus(status_code).phrase.lower().replace(" ", "_")
+    return _error(status_code, code, message, headers=headers)
+
+
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, HTTPException)
-    # The status phrase as a code: 404 -> "not_found", 401 -> "unauthorized".
-    code = HTTPStatus(exc.status_code).phrase.lower().replace(" ", "_")
-    return _error(exc.status_code, code, str(exc.detail), headers=exc.headers)
+    return http_error_response(exc.status_code, str(exc.detail), exc.headers)
 
 
 def _field_name(err: dict[str, Any]) -> str:
