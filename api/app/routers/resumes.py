@@ -1,12 +1,11 @@
 """Resume upload: the PDF is checked and its text kept; the file itself isn't stored."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
-from io import BytesIO
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from fastapi import status as http
-from pypdf import PdfReader
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +14,7 @@ from app.db import get_session
 from app.errors import http_error_response
 from app.models import Resume, User
 from app.schemas.resume import ResumeOut
+from app.services.resume_text import UnreadablePdf, extract_text
 
 UPLOAD_PATH = "/api/v1/resumes"
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
@@ -54,18 +54,6 @@ def _filename(name: str | None) -> str:
     return base[:255] or "resume.pdf"
 
 
-def _extract_text(data: bytes) -> str:
-    try:
-        reader = PdfReader(BytesIO(data))
-        text = "\n".join(page.extract_text() for page in reader.pages)
-    # pypdf raises many exception types on a malformed file.
-    except Exception as exc:
-        raise HTTPException(
-            http.HTTP_422_UNPROCESSABLE_CONTENT, "The file is not a readable PDF"
-        ) from exc
-    return text.replace("\x00", "")
-
-
 @router.post("", response_model=ResumeOut, status_code=http.HTTP_201_CREATED)
 async def upload_resume(
     file: UploadFile, user: CurrentUser, session: Session
@@ -78,7 +66,11 @@ async def upload_resume(
         raise HTTPException(
             http.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "The file must be a PDF"
         )
-    text = _extract_text(data)
+    try:
+        # Parsing is CPU-bound; a thread keeps other requests moving meanwhile.
+        text = await asyncio.to_thread(extract_text, data)
+    except UnreadablePdf as exc:
+        raise HTTPException(http.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
     # Locks the user's row so two uploads at once can't both end up active.
     await session.execute(select(User.id).where(User.id == user.id).with_for_update())

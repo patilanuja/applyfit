@@ -173,3 +173,11 @@ def test_requires_a_file(api: TestClient, auth: dict[str, str]) -> None:
 def test_requires_sign_in(api: TestClient) -> None:
     assert _upload(api, {}).status_code == 401
     assert api.get(f"{URL}/active").status_code == 401
+
+
+def test_explains_a_pdf_without_text(api: TestClient, auth: dict[str, str]) -> None:
+    response = _upload(api, auth, make_pdf(""))
+
+    assert response.status_code == 422
+    assert "couldn't find any text" in response.json()["error"]["message"]
+    assert api.get(f"{URL}/active", headers=auth).status_code == 404
