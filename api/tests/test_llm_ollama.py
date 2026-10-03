@@ -1,7 +1,4 @@
 import asyncio
-import json
-from collections.abc import Callable
-from typing import Any
 
 import httpx2 as httpx
 import pytest
@@ -11,24 +8,11 @@ from app.config import Settings
 from app.llm import LLMError, LLMOutputError, create_provider
 from app.llm.ollama import OllamaProvider
 from app.models.resume import EMBEDDING_DIM
-
-Handler = Callable[[httpx.Request], httpx.Response]
+from tests.fake_server import Handler, Server
 
 
 class Verdict(BaseModel):
     score: int
-
-
-class Server:
-    """A fake Ollama that records each request body and replies with `body`."""
-
-    def __init__(self, body: Any) -> None:
-        self.body = body
-        self.requests: list[dict[str, Any]] = []
-
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        self.requests.append(json.loads(request.content))
-        return httpx.Response(200, json=self.body)
 
 
 def ollama(handler: Handler) -> OllamaProvider:
@@ -58,7 +42,7 @@ def test_completes_json_with_the_schema() -> None:
         40,
         9,
     )
-    [sent] = server.requests
+    [sent] = server.bodies
     assert sent["model"] == "llama3.2:3b"
     assert sent["messages"] == [{"role": "user", "content": "Score it"}]
     assert sent["format"]["properties"] == {
@@ -103,7 +87,7 @@ def test_embeds_with_the_task_prefix(purpose: str, prefix: str) -> None:
     result = asyncio.run(provider.embed(["one", "two"], purpose))  # type: ignore[arg-type]
 
     assert result == vectors
-    [sent] = server.requests
+    [sent] = server.bodies
     assert sent == {
         "model": "nomic-embed-text",
         "input": [prefix + "one", prefix + "two"],
@@ -115,7 +99,7 @@ def test_embedding_nothing_sends_nothing() -> None:
     provider = ollama(server)
 
     assert asyncio.run(provider.embed([])) == []
-    assert server.requests == []
+    assert server.bodies == []
 
 
 def test_a_reply_without_embeddings_is_an_error() -> None:

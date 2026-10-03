@@ -17,10 +17,13 @@ class Settings(BaseSettings):
     auth_secret: SecretStr = SecretStr("")
 
     # LLM backend: ollama locally; model names change often, so they're settings.
-    llm_provider: Literal["ollama"] = "ollama"
+    llm_provider: Literal["ollama", "gemini"] = "ollama"
     ollama_base_url: str = "http://localhost:11434"
     ollama_chat_model: str = "llama3.2:3b"
     ollama_embed_model: str = "nomic-embed-text"
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_chat_model: str = "gemini-3.5-flash-lite"
+    gemini_embed_model: str = "gemini-embedding-2"
 
     @model_validator(mode="after")
     def require_auth_secret_in_prod(self) -> "Settings":
