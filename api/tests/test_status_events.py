@@ -5,7 +5,7 @@ from typing import Any
 import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import Settings
@@ -168,3 +168,38 @@ def test_concurrent_status_changes_form_one_chain(
         assert events[0] == (None, "saved")
         # Each change starts where the previous one ended.
         assert events[2][0] == events[1][1]
+
+
+def test_a_change_that_waited_is_timed_after_the_one_it_waited_for(
+    api: TestClient, auth: dict[str, str], database_url: str
+) -> None:
+    """The second change's transaction can begin first while it waits for the lock."""
+    application_id = uuid.UUID(
+        api.post(
+            URL, json={"company": "Acme", "role": "Engineer"}, headers=auth
+        ).json()["id"]
+    )
+
+    def event(to_status: str) -> Any:
+        return insert(StatusEvent).values(
+            application_id=application_id, to_status=to_status
+        )
+
+    async def run() -> None:
+        engine = create_async_engine(database_url)
+        async with engine.connect() as waiting, engine.connect() as first:
+            await waiting.execute(select(1))  # begins its transaction
+            await asyncio.sleep(0.01)
+            await first.execute(event("applied"))
+            await first.commit()
+            await waiting.execute(event("interview"))
+            await waiting.commit()
+        await engine.dispose()
+
+    asyncio.run(run())
+
+    assert _events(database_url, str(application_id)) == [
+        (None, "saved"),
+        (None, "applied"),
+        (None, "interview"),
+    ]

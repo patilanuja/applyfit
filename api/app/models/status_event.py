@@ -18,6 +18,8 @@ class StatusEvent(Base):
     # None when the application is first created.
     from_status: Mapped[ApplicationStatus | None] = mapped_column(application_status)
     to_status: Mapped[ApplicationStatus] = mapped_column(application_status)
+    # The insert's own time, not the transaction's: a change that waited for
+    # another's row lock must come after it.
     changed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
+        DateTime(timezone=True), server_default=func.clock_timestamp()
     )
