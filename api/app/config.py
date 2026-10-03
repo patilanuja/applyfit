@@ -16,6 +16,12 @@ class Settings(BaseSettings):
     # Shared with the web app, which signs API tokens with it (HS256).
     auth_secret: SecretStr = SecretStr("")
 
+    # LLM backend: ollama locally; model names change often, so they're settings.
+    llm_provider: Literal["ollama"] = "ollama"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_chat_model: str = "llama3.2:3b"
+    ollama_embed_model: str = "nomic-embed-text"
+
     @model_validator(mode="after")
     def require_auth_secret_in_prod(self) -> "Settings":
         if self.environment == "prod" and len(self.auth_secret.get_secret_value()) < 32:

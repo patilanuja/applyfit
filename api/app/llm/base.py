@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Literal
 
+import httpx2 as httpx
 from pydantic import BaseModel, ValidationError
 
 from app.models.resume import EMBEDDING_DIM
@@ -104,3 +105,21 @@ def check_embeddings(vectors: list[list[float]], count: int) -> list[list[float]
                 "the embedding model doesn't match the database"
             )
     return vectors
+
+
+async def post_json(
+    http: httpx.AsyncClient, provider: str, url: str, body: dict[str, Any]
+) -> Any:
+    """POST JSON and return the JSON reply, with any failure as an LLMError."""
+    try:
+        response = await http.post(url, json=body)
+    except httpx.HTTPError as exc:
+        raise LLMError(f"{provider} didn't respond: {exc!r}") from exc
+    if response.is_error:
+        raise LLMError(
+            f"{provider} returned HTTP {response.status_code}: {response.text[:500]}"
+        )
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise LLMError(f"{provider} replied with something other than JSON") from exc
