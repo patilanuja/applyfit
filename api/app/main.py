@@ -8,6 +8,7 @@ from redis.asyncio import Redis
 from app.config import Settings, get_settings
 from app.db import create_engine, create_sessionmaker
 from app.errors import ERROR_RESPONSES, add_error_handlers
+from app.llm import create_provider
 from app.routers import applications, auth, health, me, resumes
 
 
@@ -21,7 +22,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.redis = Redis.from_url(
             settings.redis_url, socket_connect_timeout=2, socket_timeout=2
         )
+        app.state.llm = create_provider(settings)
         yield
+        await app.state.llm.aclose()
         await app.state.redis.aclose()
         await engine.dispose()
 

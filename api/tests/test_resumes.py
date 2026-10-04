@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 
 import httpx2 as httpx
 import pytest
@@ -8,9 +9,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import Settings
 from app.main import create_app
-from app.models import Resume
+from app.models import Resume, ResumeChunk
 from app.routers.resumes import MAX_UPLOAD_BYTES, _filename
 from tests.conftest import MakeToken, bearer
+from tests.fake_llm import FakeLLM, embedding
 from tests.pdf import make_pdf
 
 URL = "/api/v1/resumes"
@@ -52,6 +54,50 @@ def test_upload_keeps_the_text(api: TestClient, auth: dict[str, str]) -> None:
     assert "Python developer" in resume["raw_text"]
     assert "Skills: SQL, FastAPI" in resume["raw_text"]
     assert api.get(f"{URL}/active", headers=auth).json() == resume
+
+
+async def _fetch_chunks(
+    database_url: str, resume_id: str
+) -> list[tuple[int, str, list[float]]]:
+    engine = create_async_engine(database_url)
+    async with engine.connect() as conn:
+        rows = await conn.execute(
+            select(ResumeChunk.chunk_index, ResumeChunk.content, ResumeChunk.embedding)
+            .where(ResumeChunk.resume_id == uuid.UUID(resume_id))
+            .order_by(ResumeChunk.chunk_index)
+        )
+        chunks = [(index, content, list(vector)) for index, content, vector in rows]
+    await engine.dispose()
+    return chunks
+
+
+def test_upload_stores_embedded_chunks(
+    api: TestClient, auth: dict[str, str], database_url: str, llm: FakeLLM
+) -> None:
+    resume = _upload(api, auth).json()
+
+    chunks = asyncio.run(_fetch_chunks(database_url, resume["id"]))
+    assert [(index, content) for index, content, _ in chunks] == [
+        (0, resume["raw_text"])
+    ]
+    assert chunks[0][2] == pytest.approx(embedding(resume["raw_text"]), abs=1e-6)
+    assert llm.embedded == [([resume["raw_text"]], "document")]
+
+
+def test_a_model_outage_saves_nothing(
+    api: TestClient, auth: dict[str, str], database_url: str, llm: FakeLLM
+) -> None:
+    _upload(api, auth, filename="kept.pdf")
+    llm.down = True
+
+    response = _upload(api, auth, make_pdf("Rust developer"), filename="new.pdf")
+
+    assert response.status_code == 503
+    assert response.json()["error"]["message"] == (
+        "Your resume couldn't be processed right now. Try again in a minute."
+    )
+    assert api.get(f"{URL}/active", headers=auth).json()["filename"] == "kept.pdf"
+    assert asyncio.run(_count_active(database_url)) == 1
 
 
 def test_new_upload_replaces_the_active_resume(

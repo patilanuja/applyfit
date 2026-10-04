@@ -1,3 +1,6 @@
+from typing import Annotated
+
+from fastapi import Depends, Request
 from pydantic import SecretStr
 
 from app.config import Settings
@@ -12,7 +15,9 @@ __all__ = [
     "LLMOutputError",
     "LLMProvider",
     "Purpose",
+    "LLM",
     "create_provider",
+    "get_llm",
 ]
 
 
@@ -33,6 +38,15 @@ def create_provider(settings: Settings) -> LLMProvider:
                 settings.groq_chat_model,
                 embedder=_gemini(settings),
             )
+
+
+def get_llm(request: Request) -> LLMProvider:
+    """FastAPI dependency: the provider the app opened at startup."""
+    provider: LLMProvider = request.app.state.llm
+    return provider
+
+
+LLM = Annotated[LLMProvider, Depends(get_llm)]
 
 
 def _gemini(settings: Settings) -> GeminiProvider:

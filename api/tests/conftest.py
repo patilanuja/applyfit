@@ -16,11 +16,23 @@ from testcontainers.community.redis import RedisContainer
 from app.config import Settings
 from app.main import create_app
 from app.models import Base
+from tests.fake_llm import FakeLLM
 
 API_DIR = Path(__file__).resolve().parent.parent
 
 
 TEST_AUTH_SECRET = "test-secret-that-is-at-least-32-bytes-long"
+
+
+@pytest.fixture
+def llm() -> FakeLLM:
+    return FakeLLM()
+
+
+@pytest.fixture(autouse=True)
+def _no_real_llm(monkeypatch: pytest.MonkeyPatch, llm: FakeLLM) -> None:
+    """Every app a test builds gets the fake provider, never a real model."""
+    monkeypatch.setattr("app.main.create_provider", lambda settings: llm)
 
 
 @pytest.fixture

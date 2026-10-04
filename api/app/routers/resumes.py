@@ -1,6 +1,7 @@
 """Resume upload: the PDF is checked and its text kept; the file itself isn't stored."""
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
@@ -12,8 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import CurrentUser
 from app.db import get_session
 from app.errors import http_error_response
-from app.models import Resume, User
+from app.llm import LLM, LLMError
+from app.models import Resume, ResumeChunk, User
 from app.schemas.resume import ResumeOut
+from app.services.chunking import chunk_text
 from app.services.resume_text import UnreadablePdf, extract_text
 
 UPLOAD_PATH = "/api/v1/resumes"
@@ -22,6 +25,8 @@ MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 MULTIPART_OVERHEAD_BYTES = 64 * 1024
 PDF_SIGNATURE = b"%PDF-"
 TOO_LARGE = "The file must be 2 MB or smaller"
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/resumes", tags=["resumes"])
 
@@ -56,9 +61,9 @@ def _filename(name: str | None) -> str:
 
 @router.post("", response_model=ResumeOut, status_code=http.HTTP_201_CREATED)
 async def upload_resume(
-    file: UploadFile, user: CurrentUser, session: Session
+    file: UploadFile, user: CurrentUser, session: Session, llm: LLM
 ) -> Resume:
-    """Upload a PDF resume. Its text becomes the active resume."""
+    """Upload a PDF resume. Its text, chunked and embedded, becomes the active one."""
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(http.HTTP_413_CONTENT_TOO_LARGE, TOO_LARGE)
@@ -71,6 +76,16 @@ async def upload_resume(
         text = await asyncio.to_thread(extract_text, data)
     except UnreadablePdf as exc:
         raise HTTPException(http.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    chunks = chunk_text(text)
+    try:
+        # Before the lock below, so a slow model doesn't hold it.
+        embeddings = await llm.embed(chunks)
+    except LLMError as exc:
+        logger.warning("Embedding a resume failed: %s", exc)
+        raise HTTPException(
+            http.HTTP_503_SERVICE_UNAVAILABLE,
+            "Your resume couldn't be processed right now. Try again in a minute.",
+        ) from exc
 
     # Locks the user's row so two uploads at once can't both end up active.
     await session.execute(select(User.id).where(User.id == user.id).with_for_update())
@@ -81,6 +96,13 @@ async def upload_resume(
     )
     resume = Resume(user_id=user.id, filename=_filename(file.filename), raw_text=text)
     session.add(resume)
+    await session.flush()
+    session.add_all(
+        ResumeChunk(
+            resume_id=resume.id, chunk_index=index, content=content, embedding=vector
+        )
+        for index, (content, vector) in enumerate(zip(chunks, embeddings, strict=True))
+    )
     await session.commit()
     await session.refresh(resume)
     return resume
