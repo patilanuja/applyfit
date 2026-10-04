@@ -7,7 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, created_at, uuid_pk
 
-# Fits both nomic-embed-text (Ollama) and Gemini text-embedding-004.
+# Fits nomic-embed-text (Ollama) and gemini-embedding-2 at a reduced size.
 EMBEDDING_DIM = 768
 
 
@@ -35,7 +35,16 @@ class Resume(Base):
 
 class ResumeChunk(Base):
     __tablename__ = "resume_chunks"
-    __table_args__ = (UniqueConstraint("resume_id", "chunk_index"),)
+    __table_args__ = (
+        UniqueConstraint("resume_id", "chunk_index"),
+        # Cosine, to match the distance retrieval orders by.
+        Index(
+            "ix_resume_chunks_embedding",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     resume_id: Mapped[uuid.UUID] = mapped_column(
