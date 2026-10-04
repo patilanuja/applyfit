@@ -117,7 +117,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Resume
-         * @description Upload a PDF resume. Its text becomes the active resume.
+         * @description Upload a PDF resume. Its text, chunked and embedded, becomes the active one.
          */
         post: operations["upload_resume_api_v1_resumes_post"];
         delete?: never;
