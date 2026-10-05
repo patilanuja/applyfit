@@ -41,6 +41,7 @@ def settings() -> Settings:
         environment="test",
         cors_origins="http://testserver",
         auth_secret=TEST_AUTH_SECRET,
+        run_worker=False,
     )
 
 
