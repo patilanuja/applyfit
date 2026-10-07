@@ -1,8 +1,15 @@
 """Fit analysis: how well a resume matches a job, as a small RAG pipeline."""
 
+import uuid
+
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.llm import Completion, LLMProvider
+from app.services.retrieval import nearest_chunks
+
+# Resume chunks retrieved for each requirement.
+CHUNKS_PER_REQUIREMENT = 3
 
 
 class Requirements(BaseModel):
@@ -39,3 +46,25 @@ async def extract_requirements(
     """The job's requirements, as the LLM reads them from its description."""
     prompt = EXTRACT_PROMPT.format(job_description=job_description)
     return await llm.complete_json(prompt, Requirements)
+
+
+async def retrieve_evidence(
+    session: AsyncSession,
+    llm: LLMProvider,
+    resume_id: uuid.UUID,
+    requirements: list[str],
+) -> list[str]:
+    """The resume chunks nearest each requirement, each chunk once.
+
+    Chunks come in requirement order, nearest first within each requirement.
+    """
+    if not requirements:
+        return []
+    queries = await llm.embed(requirements, purpose="query")
+    evidence: dict[uuid.UUID, str] = {}
+    for query in queries:
+        for chunk in await nearest_chunks(
+            session, resume_id, query, CHUNKS_PER_REQUIREMENT
+        ):
+            evidence.setdefault(chunk.id, chunk.content)
+    return list(evidence.values())
