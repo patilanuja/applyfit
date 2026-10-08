@@ -21,6 +21,7 @@ from app.models import (
 from app.services.fit import (
     Fit,
     Requirements,
+    complete_json_with_retry,
     extract_requirements,
     retrieve_evidence,
     run_analysis,
@@ -68,7 +69,7 @@ def test_requirements_are_extracted_from_the_job_description(llm: FakeLLM) -> No
 
 
 def test_extraction_rejects_a_reply_without_the_fields(llm: FakeLLM) -> None:
-    llm.replies = ['{"skills": ["Python"]}']
+    llm.replies = ['{"skills": ["Python"]}'] * 2
 
     with pytest.raises(LLMOutputError):
         asyncio.run(extract_requirements(llm, JOB_DESCRIPTION))
@@ -170,7 +171,7 @@ def test_fit_is_scored_from_the_requirements_and_evidence(llm: FakeLLM) -> None:
 def test_scoring_rejects_an_invalid_fit(
     llm: FakeLLM, change: dict[str, object]
 ) -> None:
-    llm.replies = [json.dumps(FIT | change)]
+    llm.replies = [json.dumps(FIT | change)] * 2
 
     with pytest.raises(LLMOutputError):
         asyncio.run(score_fit(llm, Requirements(**REQUIREMENTS), []))
@@ -251,9 +252,9 @@ def test_an_analysis_saves_its_result(
     ("replies", "seed", "error"),
     [
         (
-            [json.dumps(REQUIREMENTS), json.dumps(FIT | {"score": 120})],
+            [json.dumps(REQUIREMENTS), *[json.dumps(FIT | {"score": 120})] * 2],
             {},
-            "The model's answer wasn't valid. Try again.",
+            "The model's answer wasn't valid, even after a retry.",
         ),
         (
             [json.dumps(REQUIREMENTS | {"must_have": [], "nice_to_have": []})],
@@ -304,3 +305,43 @@ def test_an_analysis_that_is_not_queued_is_left_alone(
 
     assert analysis.status == AnalysisStatus.running
     assert llm.prompts == []
+
+
+def test_an_invalid_reply_is_retried_with_the_problem_explained(llm: FakeLLM) -> None:
+    llm.replies = ['{"score": 120}', json.dumps(FIT)]
+
+    completion = asyncio.run(complete_json_with_retry(llm, "Score it.", Fit))
+
+    assert completion.value == Fit(**FIT)
+    first, retry = llm.prompts
+    assert first == "Score it."
+    assert retry.startswith("Score it.\n")
+    assert '{"score": 120}' in retry
+    assert "less than or equal to 100" in retry
+
+
+def test_a_second_invalid_reply_is_not_retried(llm: FakeLLM) -> None:
+    llm.replies = ["not json", "still not json", json.dumps(FIT)]
+
+    with pytest.raises(LLMOutputError) as raised:
+        asyncio.run(complete_json_with_retry(llm, "Score it.", Fit))
+
+    assert raised.value.output == "still not json"
+    assert len(llm.prompts) == 2
+
+
+def test_an_analysis_recovers_from_one_invalid_reply(
+    db_settings: Settings, database_url: str, llm: FakeLLM
+) -> None:
+    llm.replies = [
+        "Sure! Here are the requirements.",
+        json.dumps(REQUIREMENTS),
+        json.dumps(FIT | {"suggested_bullets": ["Only one"]}),
+        json.dumps(FIT),
+    ]
+
+    analysis = _run_analysis(database_url, llm)
+
+    assert analysis.status == AnalysisStatus.done
+    assert analysis.score == 72
+    assert llm.replies == []

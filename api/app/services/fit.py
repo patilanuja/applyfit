@@ -19,6 +19,31 @@ logger = logging.getLogger(__name__)
 CHUNKS_PER_REQUIREMENT = 3
 
 
+RETRY_PROMPT = """\
+{prompt}
+
+Your last reply wasn't valid:
+{output}
+
+The problem:
+{error}
+
+Reply again with corrected JSON only.
+"""
+
+
+async def complete_json_with_retry[T: BaseModel](
+    llm: LLMProvider, prompt: str, schema: type[T]
+) -> Completion[T]:
+    """Ask the LLM for JSON; if the reply is invalid, ask once more, saying why."""
+    try:
+        return await llm.complete_json(prompt, schema)
+    except LLMOutputError as exc:
+        logger.info("invalid %s reply, retrying: %s", schema.__name__, exc)
+        retry = RETRY_PROMPT.format(prompt=prompt, output=exc.output, error=exc)
+        return await llm.complete_json(retry, schema)
+
+
 class Requirements(BaseModel):
     must_have: list[str] = Field(
         description="Skills, tools and experience the job requires"
@@ -52,7 +77,7 @@ async def extract_requirements(
 ) -> Completion[Requirements]:
     """The job's requirements, as the LLM reads them from its description."""
     prompt = EXTRACT_PROMPT.format(job_description=job_description)
-    return await llm.complete_json(prompt, Requirements)
+    return await complete_json_with_retry(llm, prompt, Requirements)
 
 
 async def retrieve_evidence(
@@ -136,7 +161,7 @@ async def score_fit(
         seniority=requirements.seniority,
         excerpts="\n\n".join(evidence),
     )
-    return await llm.complete_json(prompt, Fit)
+    return await complete_json_with_retry(llm, prompt, Fit)
 
 
 class AnalysisError(Exception):
@@ -188,7 +213,7 @@ async def run_analysis(
         logger.warning("analysis %s: invalid model output", analysis_id, exc_info=True)
         values = {
             "status": AnalysisStatus.failed,
-            "error": "The model's answer wasn't valid. Try again.",
+            "error": "The model's answer wasn't valid, even after a retry.",
         }
     except LLMError:
         logger.warning("analysis %s: model unavailable", analysis_id, exc_info=True)
