@@ -1,5 +1,6 @@
 import asyncio
 import time
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
@@ -89,13 +90,16 @@ def test_app_runs_queued_jobs(
     redis_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    handled: list[str] = []
+    job_id = uuid.uuid4()
+    handled: list[uuid.UUID] = []
 
-    async def handle(job_id: str) -> None:
-        handled.append(job_id)
+    async def run_analysis(
+        sessionmaker: object, llm: object, analysis_id: uuid.UUID
+    ) -> None:
+        handled.append(analysis_id)
 
-    monkeypatch.setattr("app.main.log_job", handle)
-    _flush_and_enqueue(redis_url, "job-1")
+    monkeypatch.setattr("app.main.run_analysis", run_analysis)
+    _flush_and_enqueue(redis_url, str(job_id))
     app_settings = settings.model_copy(
         update={"redis_url": redis_url, "run_worker": True}
     )
@@ -103,7 +107,7 @@ def test_app_runs_queued_jobs(
         deadline = time.monotonic() + 5
         while not handled and time.monotonic() < deadline:
             time.sleep(0.05)
-    assert handled == ["job-1"]
+    assert handled == [job_id]
 
 
 def test_app_with_the_worker_off_leaves_jobs_queued(

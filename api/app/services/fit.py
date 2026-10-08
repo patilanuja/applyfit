@@ -1,12 +1,19 @@
 """Fit analysis: how well a resume matches a job, as a small RAG pipeline."""
 
+import logging
+import time
 import uuid
+from typing import Any
 
 from pydantic import BaseModel, Field
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.llm import Completion, LLMProvider
+from app.llm import Completion, LLMError, LLMOutputError, LLMProvider
+from app.models import AnalysisStatus, Application, FitAnalysis
 from app.services.retrieval import nearest_chunks
+
+logger = logging.getLogger(__name__)
 
 # Resume chunks retrieved for each requirement.
 CHUNKS_PER_REQUIREMENT = 3
@@ -68,3 +75,143 @@ async def retrieve_evidence(
         ):
             evidence.setdefault(chunk.id, chunk.content)
     return list(evidence.values())
+
+
+class MatchedSkill(BaseModel):
+    skill: str
+    evidence: str = Field(description="The resume excerpt that shows the skill")
+
+
+class Fit(BaseModel):
+    score: int = Field(ge=0, le=100)
+    matched_skills: list[MatchedSkill]
+    missing_skills: list[str]
+    suggested_bullets: list[str] = Field(min_length=3, max_length=3)
+
+
+SCORE_PROMPT = """\
+Score from 0 to 100 how well a candidate's resume fits a job.
+
+Scoring:
+- Must-have coverage: up to 60 points, in proportion to the must-have \
+requirements the resume shows.
+- Nice-to-have coverage: up to 20 points, the same way.
+- Seniority and years: up to 20 points for matching what the job asks for.
+
+Use only the resume excerpts below as evidence. A requirement is matched only \
+if an excerpt shows it: add it to matched_skills with that excerpt's text, \
+copied exactly, as its evidence. Add every requirement the excerpts don't show \
+to missing_skills.
+
+Then write exactly three suggested_bullets: resume bullets that rewrite \
+experience the excerpts show so it speaks to this job's requirements. Don't \
+copy an excerpt word for word, and don't invent experience.
+
+Reply with JSON only.
+
+Must-have requirements:
+{must_have}
+
+Nice-to-have requirements:
+{nice_to_have}
+
+Seniority asked for: {seniority}
+
+Resume excerpts:
+{excerpts}
+"""
+
+
+def _bullets(items: list[str]) -> str:
+    return "\n".join(f"- {item}" for item in items) or "- none"
+
+
+async def score_fit(
+    llm: LLMProvider, requirements: Requirements, evidence: list[str]
+) -> Completion[Fit]:
+    """The LLM's verdict on how well the retrieved evidence meets the requirements."""
+    prompt = SCORE_PROMPT.format(
+        must_have=_bullets(requirements.must_have),
+        nice_to_have=_bullets(requirements.nice_to_have),
+        seniority=requirements.seniority,
+        excerpts="\n\n".join(evidence),
+    )
+    return await llm.complete_json(prompt, Fit)
+
+
+class AnalysisError(Exception):
+    """An analysis can't run; the message is shown to the user."""
+
+
+async def _analyze(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    llm: LLMProvider,
+    resume_id: uuid.UUID,
+    job_description: str,
+) -> Completion[Fit]:
+    requirements = (await extract_requirements(llm, job_description)).value
+    wanted = [*requirements.must_have, *requirements.nice_to_have]
+    if not wanted:
+        raise AnalysisError("No requirements were found in the job description.")
+    # A session only for retrieval, so no transaction stays open while the LLM works.
+    async with sessionmaker() as session:
+        evidence = await retrieve_evidence(session, llm, resume_id, wanted)
+    return await score_fit(llm, requirements, evidence)
+
+
+async def run_analysis(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    llm: LLMProvider,
+    analysis_id: uuid.UUID,
+) -> None:
+    """Run a queued analysis and save its result, or why it failed."""
+    started = time.monotonic()
+    async with sessionmaker() as session:
+        analysis = await session.get(FitAnalysis, analysis_id)
+        if analysis is None or analysis.status != AnalysisStatus.queued:
+            logger.warning("analysis %s is not queued, skipped", analysis_id)
+            return
+        application = await session.get_one(Application, analysis.application_id)
+        job_description = application.job_description
+        resume_id = analysis.resume_id
+        analysis.status = AnalysisStatus.running
+        await session.commit()
+
+    values: dict[str, Any]
+    try:
+        if not job_description:
+            raise AnalysisError("The application has no job description.")
+        completion = await _analyze(sessionmaker, llm, resume_id, job_description)
+    except AnalysisError as exc:
+        values = {"status": AnalysisStatus.failed, "error": str(exc)}
+    except LLMOutputError:
+        logger.warning("analysis %s: invalid model output", analysis_id, exc_info=True)
+        values = {
+            "status": AnalysisStatus.failed,
+            "error": "The model's answer wasn't valid. Try again.",
+        }
+    except LLMError:
+        logger.warning("analysis %s: model unavailable", analysis_id, exc_info=True)
+        values = {
+            "status": AnalysisStatus.failed,
+            "error": "The model is unavailable. Try again later.",
+        }
+    except Exception:
+        logger.exception("analysis %s failed", analysis_id)
+        values = {"status": AnalysisStatus.failed, "error": "Something went wrong."}
+    else:
+        fit = completion.value
+        values = {
+            "status": AnalysisStatus.done,
+            "score": fit.score,
+            "matched_skills": [skill.model_dump() for skill in fit.matched_skills],
+            "missing_skills": fit.missing_skills,
+            "suggested_bullets": fit.suggested_bullets,
+            "model": completion.model,
+        }
+    values["latency_ms"] = round((time.monotonic() - started) * 1000)
+    async with sessionmaker() as session:
+        await session.execute(
+            update(FitAnalysis).where(FitAnalysis.id == analysis_id).values(values)
+        )
+        await session.commit()

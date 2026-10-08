@@ -44,8 +44,3 @@ async def run_worker(
             await handle(job_id)
         except Exception:
             logger.exception("job %s failed", job_id)
-
-
-async def log_job(job_id: str) -> None:
-    """A handler that only logs each job."""
-    logger.info("job %s received", job_id)

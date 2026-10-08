@@ -1,15 +1,31 @@
 import asyncio
 import json
 import uuid
+from typing import Any
 
 import pytest
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.config import Settings
+from app.db import create_engine, create_sessionmaker
 from app.llm import LLMOutputError
-from app.models import Resume, ResumeChunk, User
-from app.services.fit import Requirements, extract_requirements, retrieve_evidence
+from app.models import (
+    AnalysisStatus,
+    Application,
+    FitAnalysis,
+    Resume,
+    ResumeChunk,
+    User,
+)
+from app.services.fit import (
+    Fit,
+    Requirements,
+    extract_requirements,
+    retrieve_evidence,
+    run_analysis,
+    score_fit,
+)
 from tests.fake_llm import FakeLLM, embedding
 
 JOB_DESCRIPTION = """\
@@ -23,6 +39,16 @@ RESUME_CHUNKS = [
     "Wrote React and TypeScript front ends",
     "Tuned Postgres queries and indexes",
 ]
+
+FIT = {
+    "score": 72,
+    "matched_skills": [
+        {"skill": "Python", "evidence": "Built Python services on Postgres"},
+        {"skill": "Postgres", "evidence": "Tuned Postgres queries and indexes"},
+    ],
+    "missing_skills": ["Terraform"],
+    "suggested_bullets": ["One", "Two", "Three"],
+}
 
 REQUIREMENTS = {
     "must_have": ["Python", "Postgres"],
@@ -48,12 +74,19 @@ def test_extraction_rejects_a_reply_without_the_fields(llm: FakeLLM) -> None:
         asyncio.run(extract_requirements(llm, JOB_DESCRIPTION))
 
 
-async def _seed_resume(database_url: str, chunks: list[str]) -> uuid.UUID:
-    """A user with a resume made of these chunks, embedded like the fake LLM does."""
-    user_id, resume_id = uuid.uuid4(), uuid.uuid4()
+async def _seed_resume(
+    database_url: str, chunks: list[str], user_id: uuid.UUID | None = None
+) -> uuid.UUID:
+    """A resume made of these chunks, embedded like the fake LLM does.
+
+    It belongs to the given user, or to a new one.
+    """
+    resume_id = uuid.uuid4()
     engine = create_async_engine(database_url)
     async with engine.begin() as conn:
-        await conn.execute(insert(User).values(id=user_id))
+        if user_id is None:
+            user_id = uuid.uuid4()
+            await conn.execute(insert(User).values(id=user_id))
         await conn.execute(
             insert(Resume).values(
                 id=resume_id, user_id=user_id, filename="cv.pdf", raw_text=""
@@ -108,3 +141,166 @@ def test_no_requirements_means_no_evidence(
 ) -> None:
     assert _retrieve(database_url, llm, []) == []
     assert llm.embedded == []
+
+
+def test_fit_is_scored_from_the_requirements_and_evidence(llm: FakeLLM) -> None:
+    llm.replies = [json.dumps(FIT)]
+    evidence = ["Built Python services on Postgres", "Led a team of six engineers"]
+
+    completion = asyncio.run(score_fit(llm, Requirements(**REQUIREMENTS), evidence))
+
+    assert completion.value == Fit(**FIT)
+    prompt = llm.prompts[0]
+    assert "- Python\n- Postgres" in prompt
+    assert "- Terraform" in prompt
+    assert "senior, 5+ years" in prompt
+    assert "Built Python services on Postgres\n\nLed a team of six engineers" in prompt
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"score": 120},
+        {"score": -1},
+        {"suggested_bullets": ["One", "Two"]},
+        {"matched_skills": [{"skill": "Python"}]},
+    ],
+    ids=["score over 100", "negative score", "two bullets", "no evidence"],
+)
+def test_scoring_rejects_an_invalid_fit(
+    llm: FakeLLM, change: dict[str, object]
+) -> None:
+    llm.replies = [json.dumps(FIT | change)]
+
+    with pytest.raises(LLMOutputError):
+        asyncio.run(score_fit(llm, Requirements(**REQUIREMENTS), []))
+
+
+async def _seed_analysis(
+    database_url: str,
+    job_description: str | None = JOB_DESCRIPTION,
+    status: AnalysisStatus = AnalysisStatus.queued,
+) -> uuid.UUID:
+    """A queued analysis of an application against a resume of RESUME_CHUNKS."""
+    user_id, application_id, analysis_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    engine = create_async_engine(database_url)
+    async with engine.begin() as conn:
+        await conn.execute(insert(User).values(id=user_id))
+    resume_id = await _seed_resume(database_url, RESUME_CHUNKS, user_id)
+    async with engine.begin() as conn:
+        await conn.execute(
+            insert(Application).values(
+                id=application_id,
+                user_id=user_id,
+                company="Acme",
+                role="Backend Engineer",
+                job_description=job_description,
+            )
+        )
+        await conn.execute(
+            insert(FitAnalysis).values(
+                id=analysis_id,
+                application_id=application_id,
+                resume_id=resume_id,
+                status=status,
+            )
+        )
+    await engine.dispose()
+    return analysis_id
+
+
+def _run_analysis(
+    database_url: str, llm: FakeLLM, analysis_id: uuid.UUID | None = None, **seed: Any
+) -> FitAnalysis:
+    """Run an analysis (a new one unless given) and return its saved row."""
+
+    async def run() -> FitAnalysis:
+        nonlocal analysis_id
+        analysis_id = analysis_id or await _seed_analysis(database_url, **seed)
+        engine = create_engine(database_url)
+        sessionmaker = create_sessionmaker(engine)
+        await run_analysis(sessionmaker, llm, analysis_id)
+        async with sessionmaker() as session:
+            analysis = await session.get_one(FitAnalysis, analysis_id)
+        await engine.dispose()
+        return analysis
+
+    return asyncio.run(run())
+
+
+def test_an_analysis_saves_its_result(
+    db_settings: Settings, database_url: str, llm: FakeLLM
+) -> None:
+    llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)]
+
+    analysis = _run_analysis(database_url, llm)
+
+    assert analysis.status == AnalysisStatus.done
+    assert analysis.score == 72
+    assert analysis.matched_skills == FIT["matched_skills"]
+    assert analysis.missing_skills == ["Terraform"]
+    assert analysis.suggested_bullets == ["One", "Two", "Three"]
+    assert analysis.model == "fake-chat"
+    assert analysis.latency_ms is not None
+    assert analysis.error is None
+    # The score prompt carries the chunks retrieved for the requirements.
+    assert "Tuned Postgres queries and indexes" in llm.prompts[1]
+
+
+@pytest.mark.parametrize(
+    ("replies", "seed", "error"),
+    [
+        (
+            [json.dumps(REQUIREMENTS), json.dumps(FIT | {"score": 120})],
+            {},
+            "The model's answer wasn't valid. Try again.",
+        ),
+        (
+            [json.dumps(REQUIREMENTS | {"must_have": [], "nice_to_have": []})],
+            {},
+            "No requirements were found in the job description.",
+        ),
+        ([], {"job_description": None}, "The application has no job description."),
+    ],
+    ids=["invalid fit", "no requirements", "no job description"],
+)
+def test_an_analysis_that_cannot_finish_is_marked_failed(
+    db_settings: Settings,
+    database_url: str,
+    llm: FakeLLM,
+    replies: list[str],
+    seed: dict[str, Any],
+    error: str,
+) -> None:
+    llm.replies = replies
+
+    analysis = _run_analysis(database_url, llm, **seed)
+
+    assert analysis.status == AnalysisStatus.failed
+    assert analysis.error == error
+    assert analysis.score is None
+    assert llm.replies == []
+
+
+def test_an_analysis_fails_when_the_model_is_down(
+    db_settings: Settings, database_url: str, llm: FakeLLM
+) -> None:
+    llm.down = True
+
+    analysis = _run_analysis(database_url, llm)
+
+    assert analysis.status == AnalysisStatus.failed
+    assert analysis.error == "The model is unavailable. Try again later."
+
+
+def test_an_analysis_that_is_not_queued_is_left_alone(
+    db_settings: Settings, database_url: str, llm: FakeLLM
+) -> None:
+    analysis_id = asyncio.run(
+        _seed_analysis(database_url, status=AnalysisStatus.running)
+    )
+
+    analysis = _run_analysis(database_url, llm, analysis_id)
+
+    assert analysis.status == AnalysisStatus.running
+    assert llm.prompts == []
