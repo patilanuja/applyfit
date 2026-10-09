@@ -7,7 +7,9 @@ from app.models import AnalysisStatus
 from app.services.fit import MatchedSkill
 
 
-class AnalysisQueued(BaseModel):
+class AnalysisCreated(BaseModel):
+    """A new analysis: queued, or done straight away from a cached result."""
+
     analysis_id: uuid.UUID
     status: AnalysisStatus
 

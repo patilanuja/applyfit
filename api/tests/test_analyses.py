@@ -201,23 +201,93 @@ def test_an_analysis_that_cannot_be_queued_is_marked_failed(
     ]
 
 
+@pytest.fixture
+def worker_api(queue_settings: Settings) -> Iterator[TestClient]:
+    """A client for an app whose worker runs analyses with the fake LLM."""
+    settings = queue_settings.model_copy(update={"run_worker": True})
+    with TestClient(create_app(settings)) as c:
+        yield c
+
+
+def _finished(api: TestClient, auth: dict[str, str], analysis_id: str) -> Any:
+    """Poll the analysis until it's done or failed."""
+    deadline = time.monotonic() + 5
+    while True:
+        analysis = api.get(f"/api/v1/analyses/{analysis_id}", headers=auth).json()
+        if analysis["status"] in ("done", "failed") or time.monotonic() > deadline:
+            return analysis
+        time.sleep(0.05)
+
+
+def _analyze_and_wait(
+    api: TestClient, auth: dict[str, str], application_id: str
+) -> Any:
+    response = _analyze(api, auth, application_id)
+    assert response.status_code == 202, response.text
+    return _finished(api, auth, response.json()["analysis_id"])
+
+
 def test_a_queued_analysis_runs_to_a_result(
-    queue_settings: Settings, auth: dict[str, str], llm: FakeLLM
+    worker_api: TestClient, auth: dict[str, str], llm: FakeLLM
 ) -> None:
     llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)]
-    settings = queue_settings.model_copy(update={"run_worker": True})
-    with TestClient(create_app(settings)) as api:
-        _upload_resume(api, auth)
-        analysis_id = _analyze(api, auth, _application(api, auth)).json()["analysis_id"]
+    _upload_resume(worker_api, auth)
 
-        deadline = time.monotonic() + 5
-        while True:
-            analysis = api.get(f"/api/v1/analyses/{analysis_id}", headers=auth).json()
-            if analysis["status"] in ("done", "failed") or time.monotonic() > deadline:
-                break
-            time.sleep(0.05)
+    analysis = _analyze_and_wait(worker_api, auth, _application(worker_api, auth))
 
     assert analysis["status"] == "done"
     assert analysis["score"] == 72
     assert analysis["matched_skills"] == FIT["matched_skills"]
     assert analysis["suggested_bullets"] == ["One", "Two", "Three"]
+
+
+def test_the_same_resume_and_job_description_reuse_the_result(
+    worker_api: TestClient, auth: dict[str, str], llm: FakeLLM, redis_url: str
+) -> None:
+    llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)]
+    _upload_resume(worker_api, auth)
+    first = _analyze_and_wait(worker_api, auth, _application(worker_api, auth))
+    prompts = len(llm.prompts)
+
+    # Another application with the same job description.
+    response = _analyze(worker_api, auth, _application(worker_api, auth))
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "done"
+    second = _finished(worker_api, auth, response.json()["analysis_id"])
+    for field in ("score", "matched_skills", "missing_skills", "suggested_bullets"):
+        assert second[field] == first[field]
+    assert second["id"] != first["id"]
+    assert len(llm.prompts) == prompts
+    assert _queued(redis_url) == []
+
+
+@pytest.mark.parametrize("change", ["job description", "resume"])
+def test_a_different_input_is_analyzed_again(
+    worker_api: TestClient, auth: dict[str, str], llm: FakeLLM, change: str
+) -> None:
+    llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)] * 2
+    _upload_resume(worker_api, auth)
+    application_id = _application(worker_api, auth)
+    _analyze_and_wait(worker_api, auth, application_id)
+
+    if change == "resume":
+        _upload_resume(worker_api, auth)
+    else:
+        application_id = _application(worker_api, auth, JOB_DESCRIPTION + " Go too.")
+
+    assert _analyze_and_wait(worker_api, auth, application_id)["status"] == "done"
+    assert llm.replies == []
+
+
+def test_a_failed_analysis_is_not_reused(
+    worker_api: TestClient, auth: dict[str, str], llm: FakeLLM
+) -> None:
+    _upload_resume(worker_api, auth)
+    application_id = _application(worker_api, auth)
+    llm.down = True
+    assert _analyze_and_wait(worker_api, auth, application_id)["status"] == "failed"
+
+    llm.down = False
+    llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)]
+    assert _analyze_and_wait(worker_api, auth, application_id)["status"] == "done"

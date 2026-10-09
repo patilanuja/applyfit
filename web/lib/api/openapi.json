@@ -434,7 +434,7 @@
           "analyses"
         ],
         "summary": "Analyze Application",
-        "description": "Queue a fit analysis of the application against the active resume.\n\nPoll GET /analyses/{analysis_id} for its status and result.",
+        "description": "Queue a fit analysis of the application against the active resume.\n\nPoll GET /analyses/{analysis_id} for its status and result. If this resume\nwas already analyzed against the same job description, the result is copied\nand the analysis is done at once, with no LLM call.",
         "operationId": "analyze_application_api_v1_applications__application_id__analyze_post",
         "security": [
           {
@@ -459,7 +459,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnalysisQueued"
+                  "$ref": "#/components/schemas/AnalysisCreated"
                 }
               }
             }
@@ -470,6 +470,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Done already, from a cached result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisCreated"
                 }
               }
             }
@@ -529,7 +539,7 @@
   },
   "components": {
     "schemas": {
-      "AnalysisQueued": {
+      "AnalysisCreated": {
         "properties": {
           "analysis_id": {
             "type": "string",
@@ -545,7 +555,8 @@
           "analysis_id",
           "status"
         ],
-        "title": "AnalysisQueued"
+        "title": "AnalysisCreated",
+        "description": "A new analysis: queued, or done straight away from a cached result."
       },
       "AnalysisStatus": {
         "type": "string",

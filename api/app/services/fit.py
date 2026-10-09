@@ -1,5 +1,6 @@
 """Fit analysis: how well a resume matches a job, as a small RAG pipeline."""
 
+import hashlib
 import logging
 import time
 import uuid
@@ -164,6 +165,11 @@ async def score_fit(
     return await complete_json_with_retry(llm, prompt, Fit)
 
 
+def input_hash(resume_id: uuid.UUID, job_description: str) -> str:
+    """What an analysis's result depends on; equal hashes can share a result."""
+    return hashlib.sha256(f"{resume_id}\n{job_description}".encode()).hexdigest()
+
+
 class AnalysisError(Exception):
     """An analysis can't run; the message is shown to the user."""
 
@@ -233,6 +239,8 @@ async def run_analysis(
             "missing_skills": fit.missing_skills,
             "suggested_bullets": fit.suggested_bullets,
             "model": completion.model,
+            # Of the text scored, which may have been edited since it was queued.
+            "input_hash": input_hash(resume_id, job_description),
         }
     values["latency_ms"] = round((time.monotonic() - started) * 1000)
     async with sessionmaker() as session:

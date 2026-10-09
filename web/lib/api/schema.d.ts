@@ -159,7 +159,9 @@ export interface paths {
          * Analyze Application
          * @description Queue a fit analysis of the application against the active resume.
          *
-         *     Poll GET /analyses/{analysis_id} for its status and result.
+         *     Poll GET /analyses/{analysis_id} for its status and result. If this resume
+         *     was already analyzed against the same job description, the result is copied
+         *     and the analysis is done at once, with no LLM call.
          */
         post: operations["analyze_application_api_v1_applications__application_id__analyze_post"];
         delete?: never;
@@ -192,8 +194,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AnalysisQueued */
-        AnalysisQueued: {
+        /**
+         * AnalysisCreated
+         * @description A new analysis: queued, or done straight away from a cached result.
+         */
+        AnalysisCreated: {
             /**
              * Analysis Id
              * Format: uuid
@@ -729,13 +734,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Done already, from a cached result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisCreated"];
+                };
+            };
             /** @description Successful Response */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnalysisQueued"];
+                    "application/json": components["schemas"]["AnalysisCreated"];
                 };
             };
             /** @description Error */

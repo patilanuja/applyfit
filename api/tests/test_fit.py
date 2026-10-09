@@ -23,6 +23,7 @@ from app.services.fit import (
     Requirements,
     complete_json_with_retry,
     extract_requirements,
+    input_hash,
     retrieve_evidence,
     run_analysis,
     score_fit,
@@ -181,6 +182,7 @@ async def _seed_analysis(
     database_url: str,
     job_description: str | None = JOB_DESCRIPTION,
     status: AnalysisStatus = AnalysisStatus.queued,
+    input_hash: str | None = None,
 ) -> uuid.UUID:
     """A queued analysis of an application against a resume of RESUME_CHUNKS."""
     user_id, application_id, analysis_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
@@ -204,6 +206,7 @@ async def _seed_analysis(
                 application_id=application_id,
                 resume_id=resume_id,
                 status=status,
+                input_hash=input_hash,
             )
         )
     await engine.dispose()
@@ -345,3 +348,14 @@ def test_an_analysis_recovers_from_one_invalid_reply(
     assert analysis.status == AnalysisStatus.done
     assert analysis.score == 72
     assert llm.replies == []
+
+
+def test_an_analysis_keeps_the_hash_of_the_text_it_scored(
+    db_settings: Settings, database_url: str, llm: FakeLLM
+) -> None:
+    llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)]
+    analysis_id = asyncio.run(_seed_analysis(database_url, input_hash="stale"))
+
+    analysis = _run_analysis(database_url, llm, analysis_id)
+
+    assert analysis.input_hash == input_hash(analysis.resume_id, JOB_DESCRIPTION)

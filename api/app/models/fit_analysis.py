@@ -27,6 +27,8 @@ class FitAnalysis(Base):
     resume_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("resumes.id", ondelete="CASCADE")
     )
+    # Hash of the resume id and job description, so a repeat can reuse a result.
+    input_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     status: Mapped[AnalysisStatus] = mapped_column(
         Enum(AnalysisStatus, name="analysis_status"), default=AnalysisStatus.queued
     )
