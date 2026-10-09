@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -12,8 +13,10 @@ from app.db import create_engine, create_sessionmaker
 from app.errors import ERROR_RESPONSES, add_error_handlers
 from app.llm import create_provider
 from app.routers import analyses, applications, auth, health, me, resumes
-from app.services.fit import run_analysis
+from app.services.fit import fail_interrupted, run_analysis
 from app.worker import BLPOP_TIMEOUT_SECONDS, run_worker
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -37,11 +40,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             socket_connect_timeout=2,
             socket_timeout=BLPOP_TIMEOUT_SECONDS + 5,
         )
-        worker = (
-            asyncio.create_task(run_worker(worker_redis, handle))
-            if settings.run_worker
-            else None
-        )
+        worker = None
+        if settings.run_worker:
+            try:
+                if count := await fail_interrupted(app.state.sessionmaker):
+                    logger.warning("marked %d interrupted analyses failed", count)
+            except Exception:
+                logger.warning(
+                    "could not check for interrupted analyses", exc_info=True
+                )
+            worker = asyncio.create_task(run_worker(worker_redis, handle))
         yield
         if worker:
             worker.cancel()

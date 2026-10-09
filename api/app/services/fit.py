@@ -244,6 +244,8 @@ async def run_analysis(
         fit = completion.value
         values = {
             "status": AnalysisStatus.done,
+            # Clears a restart's "interrupted" if the old worker finished after all.
+            "error": None,
             "score": fit.score,
             "matched_skills": [skill.model_dump() for skill in fit.matched_skills],
             "missing_skills": fit.missing_skills,
@@ -258,3 +260,24 @@ async def run_analysis(
             update(FitAnalysis).where(FitAnalysis.id == analysis_id).values(values)
         )
         await session.commit()
+
+
+INTERRUPTED = "The analysis was interrupted. Try again."
+
+
+async def fail_interrupted(sessionmaker: async_sessionmaker[AsyncSession]) -> int:
+    """Mark analyses left running by a stopped worker as failed; return how many.
+
+    The only worker runs inside this process, so when it starts, nothing else
+    is running an analysis.
+    """
+    async with sessionmaker() as session:
+        failed = await session.scalars(
+            update(FitAnalysis)
+            .where(FitAnalysis.status == AnalysisStatus.running)
+            .values(status=AnalysisStatus.failed, error=INTERRUPTED)
+            .returning(FitAnalysis.id)
+        )
+        count = len(failed.all())
+        await session.commit()
+    return count

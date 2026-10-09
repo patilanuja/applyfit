@@ -4,12 +4,14 @@ import uuid
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.config import Settings
 from app.db import create_engine, create_sessionmaker
 from app.llm import LLMOutputError
+from app.main import create_app
 from app.models import (
     AnalysisStatus,
     Application,
@@ -23,6 +25,7 @@ from app.services.fit import (
     Requirements,
     complete_json_with_retry,
     extract_requirements,
+    fail_interrupted,
     input_hash,
     retrieve_evidence,
     run_analysis,
@@ -378,3 +381,52 @@ def test_an_analysis_keeps_the_hash_of_the_text_it_scored(
     analysis = _run_analysis(database_url, llm, analysis_id)
 
     assert analysis.input_hash == input_hash(analysis.resume_id, JOB_DESCRIPTION)
+
+
+async def _status_and_error(
+    database_url: str, analysis_id: uuid.UUID
+) -> tuple[AnalysisStatus, str | None]:
+    engine = create_engine(database_url)
+    async with create_sessionmaker(engine)() as session:
+        analysis = await session.get_one(FitAnalysis, analysis_id)
+    await engine.dispose()
+    return analysis.status, analysis.error
+
+
+def test_analyses_left_running_are_marked_failed(
+    db_settings: Settings, database_url: str
+) -> None:
+    async def run() -> tuple[int, list[tuple[AnalysisStatus, str | None]]]:
+        ids = [
+            await _seed_analysis(database_url, status=status)
+            for status in (AnalysisStatus.running, AnalysisStatus.queued)
+        ]
+        engine = create_engine(database_url)
+        count = await fail_interrupted(create_sessionmaker(engine))
+        await engine.dispose()
+        return count, [await _status_and_error(database_url, id_) for id_ in ids]
+
+    count, rows = asyncio.run(run())
+
+    assert count == 1
+    assert rows == [
+        (AnalysisStatus.failed, "The analysis was interrupted. Try again."),
+        (AnalysisStatus.queued, None),
+    ]
+
+
+def test_the_app_fails_interrupted_analyses_when_its_worker_starts(
+    db_settings: Settings, database_url: str, redis_url: str
+) -> None:
+    analysis_id = asyncio.run(
+        _seed_analysis(database_url, status=AnalysisStatus.running)
+    )
+    settings = db_settings.model_copy(
+        update={"redis_url": redis_url, "run_worker": True}
+    )
+
+    with TestClient(create_app(settings)):
+        pass
+
+    status, _ = asyncio.run(_status_and_error(database_url, analysis_id))
+    assert status == AnalysisStatus.failed
