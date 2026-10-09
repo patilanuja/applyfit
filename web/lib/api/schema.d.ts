@@ -146,10 +146,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/applications/{application_id}/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyze Application
+         * @description Queue a fit analysis of the application against the active resume.
+         *
+         *     Poll GET /analyses/{analysis_id} for its status and result.
+         */
+        post: operations["analyze_application_api_v1_applications__application_id__analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analyses/{analysis_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Analysis
+         * @description An analysis's status, and its result once it's done.
+         */
+        get: operations["get_analysis_api_v1_analyses__analysis_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnalysisQueued */
+        AnalysisQueued: {
+            /**
+             * Analysis Id
+             * Format: uuid
+             */
+            analysis_id: string;
+            status: components["schemas"]["AnalysisStatus"];
+        };
+        /**
+         * AnalysisStatus
+         * @enum {string}
+         */
+        AnalysisStatus: "queued" | "running" | "done" | "failed";
         /** ApplicationCreate */
         ApplicationCreate: {
             /** Company */
@@ -264,6 +320,44 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** FitAnalysisOut */
+        FitAnalysisOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /**
+             * Resume Id
+             * Format: uuid
+             */
+            resume_id: string;
+            status: components["schemas"]["AnalysisStatus"];
+            /** Score */
+            score: number | null;
+            /** Matched Skills */
+            matched_skills: components["schemas"]["MatchedSkill"][] | null;
+            /** Missing Skills */
+            missing_skills: string[] | null;
+            /** Suggested Bullets */
+            suggested_bullets: string[] | null;
+            /** Model */
+            model: string | null;
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** Health */
         Health: {
             /**
@@ -281,6 +375,16 @@ export interface components {
              * @enum {string}
              */
             redis: "ok" | "down";
+        };
+        /** MatchedSkill */
+        MatchedSkill: {
+            /** Skill */
+            skill: string;
+            /**
+             * Evidence
+             * @description The resume excerpt that shows the skill
+             */
+            evidence: string;
         };
         /** ResumeOut */
         ResumeOut: {
@@ -601,6 +705,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResumeOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    analyze_application_api_v1_applications__application_id__analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisQueued"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_analysis_api_v1_analyses__analysis_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                analysis_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FitAnalysisOut"];
                 };
             };
             /** @description Error */

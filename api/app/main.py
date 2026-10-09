@@ -11,7 +11,7 @@ from app.config import Settings, get_settings
 from app.db import create_engine, create_sessionmaker
 from app.errors import ERROR_RESPONSES, add_error_handlers
 from app.llm import create_provider
-from app.routers import applications, auth, health, me, resumes
+from app.routers import analyses, applications, auth, health, me, resumes
 from app.services.fit import run_analysis
 from app.worker import BLPOP_TIMEOUT_SECONDS, run_worker
 
@@ -71,6 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_v1.include_router(me.router)
     api_v1.include_router(applications.router)
     api_v1.include_router(resumes.router)
+    api_v1.include_router(analyses.router)
     app.include_router(api_v1)
     return app
 
