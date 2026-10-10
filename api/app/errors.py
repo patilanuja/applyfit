@@ -15,6 +15,20 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 
 
+class CodedHTTPException(HTTPException):
+    """An HTTP error with its own code, e.g. "rate_limited" for a 429."""
+
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        detail: str,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        super().__init__(status_code, detail, headers)
+        self.code = code
+
+
 def _error(
     status_code: int,
     code: str,
@@ -38,6 +52,8 @@ def http_error_response(
 
 async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, HTTPException)
+    if isinstance(exc, CodedHTTPException):
+        return _error(exc.status_code, exc.code, str(exc.detail), headers=exc.headers)
     return http_error_response(exc.status_code, str(exc.detail), exc.headers)
 
 

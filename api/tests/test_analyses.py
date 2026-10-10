@@ -182,7 +182,7 @@ def _statuses_and_errors(database_url: str) -> list[tuple[str, str | None]]:
     return asyncio.run(run())
 
 
-def test_an_analysis_that_cannot_be_queued_is_marked_failed(
+def test_analyze_is_unavailable_while_redis_is_down(
     queue_settings: Settings, auth: dict[str, str], database_url: str
 ) -> None:
     settings = queue_settings.model_copy(update={"redis_url": UNREACHABLE_REDIS})
@@ -196,9 +196,8 @@ def test_an_analysis_that_cannot_be_queued_is_marked_failed(
         assert response.json()["error"]["message"] == (
             "The job queue is unavailable. Try again later."
         )
-    assert _statuses_and_errors(database_url) == [
-        ("failed", "The job queue is unavailable. Try again later.")
-    ]
+    # The daily count is checked first, so nothing is saved.
+    assert _statuses_and_errors(database_url) == []
 
 
 @pytest.fixture

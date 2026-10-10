@@ -12,6 +12,7 @@ from app.auth import CurrentUser
 from app.db import get_session
 from app.models import AnalysisStatus, Application, FitAnalysis, Resume
 from app.queue import enqueue
+from app.rate_limit import use_daily_analysis
 from app.routers.applications import _get_own
 from app.schemas.analysis import AnalysisCreated, FitAnalysisOut
 from app.services.fit import input_hash
@@ -46,7 +47,8 @@ async def analyze_application(
 
     Poll GET /analyses/{analysis_id} for its status and result. If this resume
     was already analyzed against the same job description, the result is copied
-    and the analysis is done at once, with no LLM call.
+    and the analysis is done at once, with no LLM call. Other analyses count
+    toward a daily limit: 10 a day, or 3 for the guest account.
     """
     application = await _get_own(session, user, application_id)
     if not application.job_description:
@@ -87,6 +89,14 @@ async def analyze_application(
         response.status_code = status.HTTP_200_OK
         return AnalysisCreated(analysis_id=analysis.id, status=analysis.status)
 
+    # Counted only now: a cached result costs no LLM call.
+    redis: Redis = request.app.state.redis
+    try:
+        await use_daily_analysis(redis, user)
+    except RedisError:
+        logger.warning("could not check the rate limit", exc_info=True)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, QUEUE_DOWN) from None
+
     analysis = FitAnalysis(
         application_id=application.id,
         resume_id=resume_id,
@@ -96,7 +106,6 @@ async def analyze_application(
     session.add(analysis)
     # Committed before it's queued, so the worker always finds the row.
     await session.commit()
-    redis: Redis = request.app.state.redis
     try:
         await enqueue(redis, str(analysis.id))
     except RedisError:
