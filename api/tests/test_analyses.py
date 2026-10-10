@@ -2,11 +2,13 @@ import asyncio
 import json
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -290,3 +292,108 @@ def test_a_failed_analysis_is_not_reused(
     llm.down = False
     llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)]
     assert _analyze_and_wait(worker_api, auth, application_id)["status"] == "done"
+
+
+def _set_count(redis_url: str, user_id: str, count: int) -> None:
+    async def run() -> None:
+        async with Redis.from_url(redis_url) as redis:
+            today = datetime.now(UTC).date().isoformat()
+            await redis.set(f"rl:{user_id}:{today}", count)
+
+    asyncio.run(run())
+
+
+def _count(redis_url: str, user_id: str) -> int | None:
+    async def run() -> int | None:
+        async with Redis.from_url(redis_url) as redis:
+            today = datetime.now(UTC).date().isoformat()
+            value = await redis.get(f"rl:{user_id}:{today}")
+            return None if value is None else int(value)
+
+    return asyncio.run(run())
+
+
+def _user_id(api: TestClient, auth: dict[str, str]) -> str:
+    user_id: str = api.get("/api/v1/me", headers=auth).json()["id"]
+    return user_id
+
+
+def test_the_eleventh_analysis_of_the_day_is_refused(
+    api: TestClient, auth: dict[str, str], redis_url: str, database_url: str
+) -> None:
+    _upload_resume(api, auth)
+    application_id = _application(api, auth)
+    for _ in range(10):
+        assert _analyze(api, auth, application_id).status_code == 202
+
+    response = _analyze(api, auth, application_id)
+
+    assert response.status_code == 429
+    assert response.json() == {
+        "error": {
+            "code": "rate_limited",
+            "message": "You've used all 10 of today's analyses. "
+            "More are available after midnight UTC.",
+        }
+    }
+    assert 0 < int(response.headers["retry-after"]) <= 24 * 60 * 60
+    # Nothing was saved or queued for the refused request.
+    assert len(_statuses_and_errors(database_url)) == 10
+    assert len(_queued(redis_url)) == 10
+
+
+def test_the_guest_is_refused_after_three(api: TestClient) -> None:
+    guest = bearer(api.post("/api/v1/auth/guest").json()["token"])
+    _upload_resume(api, guest)
+    application_id = _application(api, guest)
+    for _ in range(3):
+        assert _analyze(api, guest, application_id).status_code == 202
+
+    response = _analyze(api, guest, application_id)
+
+    assert response.status_code == 429
+    assert "Sign in with GitHub for 10 a day." in response.json()["error"]["message"]
+
+
+def test_refused_requests_do_not_count(
+    api: TestClient, auth: dict[str, str], redis_url: str
+) -> None:
+    application_id = _application(api, auth)
+
+    assert _analyze(api, auth, application_id).status_code == 422  # no resume
+    assert _count(redis_url, _user_id(api, auth)) is None
+
+
+def test_a_cached_result_does_not_count(
+    worker_api: TestClient, auth: dict[str, str], llm: FakeLLM, redis_url: str
+) -> None:
+    llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)]
+    _upload_resume(worker_api, auth)
+    application_id = _application(worker_api, auth)
+    _analyze_and_wait(worker_api, auth, application_id)
+    user_id = _user_id(worker_api, auth)
+    _set_count(redis_url, user_id, 10)
+
+    assert _analyze(worker_api, auth, application_id).status_code == 200
+    other = _application(worker_api, auth, JOB_DESCRIPTION + " Go too.")
+    assert _analyze(worker_api, auth, other).status_code == 429
+
+
+def test_an_analysis_that_cannot_be_queued_is_marked_failed(
+    api: TestClient,
+    auth: dict[str, str],
+    database_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def enqueue(redis: Redis, job_id: str) -> None:
+        raise RedisError("connection lost")
+
+    monkeypatch.setattr("app.routers.analyses.enqueue", enqueue)
+    _upload_resume(api, auth)
+
+    response = _analyze(api, auth, _application(api, auth))
+
+    assert response.status_code == 503
+    assert _statuses_and_errors(database_url) == [
+        ("failed", "The job queue is unavailable. Try again later.")
+    ]
