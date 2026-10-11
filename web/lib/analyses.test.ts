@@ -1,0 +1,92 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  type Analysis,
+  getAnalysis,
+  isPending,
+  startAnalysis,
+} from "./analyses";
+import { createApiClient } from "./api/client";
+
+function api(status: number, body: unknown) {
+  const fetch = vi.fn<(request: Request) => Promise<Response>>(async () =>
+    Response.json(body, { status }),
+  );
+  return {
+    fetch,
+    client: createApiClient("token", { baseUrl: "http://api.test", fetch }),
+  };
+}
+
+const analysis: Analysis = {
+  id: "f1",
+  application_id: "a1",
+  resume_id: "r1",
+  status: "done",
+  score: 72,
+  matched_skills: [{ skill: "Python", evidence: "Built Python services" }],
+  missing_skills: ["Terraform"],
+  suggested_bullets: ["One", "Two", "Three"],
+  model: "llama3.2:3b",
+  latency_ms: 31000,
+  error: null,
+  created_at: "2026-10-11T18:04:01Z",
+};
+
+describe("startAnalysis", () => {
+  it("returns the new analysis's id", async () => {
+    const { client, fetch } = api(202, {
+      analysis_id: "f1",
+      status: "queued",
+    });
+
+    expect(await startAnalysis(client, "a1")).toEqual({ ok: true, id: "f1" });
+    const request = fetch.mock.calls[0][0];
+    expect(request.method).toBe("POST");
+    expect(request.url).toBe("http://api.test/api/v1/applications/a1/analyze");
+  });
+
+  it("returns the API's message when it refuses", async () => {
+    const limited = {
+      error: { code: "rate_limited", message: "You've used all 10" },
+    };
+
+    expect(await startAnalysis(api(429, limited).client, "a1")).toEqual({
+      ok: false,
+      message: "You've used all 10",
+    });
+  });
+});
+
+describe("getAnalysis", () => {
+  it("returns the analysis", async () => {
+    expect(await getAnalysis(api(200, analysis).client, "f1")).toEqual(
+      analysis,
+    );
+  });
+
+  it.each([404, 422])("returns null on %i", async (status) => {
+    const missing = { error: { code: "not_found", message: "Not found" } };
+
+    expect(await getAnalysis(api(status, missing).client, "f1")).toBeNull();
+  });
+
+  it("throws other errors", async () => {
+    const failed = { error: { code: "internal_error", message: "Boom" } };
+
+    await expect(getAnalysis(api(500, failed).client, "f1")).rejects.toThrow(
+      "Boom",
+    );
+  });
+});
+
+describe("isPending", () => {
+  it.each([
+    ["queued", true],
+    ["running", true],
+    ["done", false],
+    ["failed", false],
+  ] as const)("is %s → %s", (status, pending) => {
+    expect(isPending({ ...analysis, status })).toBe(pending);
+  });
+});

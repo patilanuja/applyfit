@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useOptimistic } from "react";
 
 import { type SaveResult, saveApplication } from "@/app/board/actions";
+import { AnalyzeButton } from "@/components/analyze-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -170,6 +171,27 @@ function ApplicationForm({
         <Textarea {...field("notes")} maxLength={10_000} className="max-h-32" />
         {error("notes")}
       </div>
+      {application && (
+        <div className="flex flex-col gap-2 border-t pt-4">
+          <h3 className="text-sm font-medium">Fit analysis</h3>
+          {application.job_description ? (
+            <>
+              <p className="text-muted-foreground text-sm">
+                Scores your resume against the saved job description.
+              </p>
+              <AnalyzeButton
+                applicationId={application.id}
+                label="Analyze fit"
+                variant="outline"
+              />
+            </>
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              Add a job description and save it to analyze your fit.
+            </p>
+          )}
+        </div>
+      )}
       {failed && !failed.ok && (
         <p role="alert" className="text-destructive text-sm">
           {failed.message}
