@@ -7,6 +7,7 @@ import { Suspense } from "react";
 
 import { auth } from "@/auth";
 import { AnalyzeButton } from "@/components/analyze-button";
+import { FitResult } from "@/components/fit-result";
 import { RefreshWhile } from "@/components/refresh-while";
 import { type Analysis, getAnalysis, isPending } from "@/lib/analyses";
 import { createApiClient } from "@/lib/api/client";
@@ -31,7 +32,7 @@ function Waiting({ analysis }: { analysis: Analysis }) {
             : "Comparing your resume with the job description"}
         </p>
         <p className="text-muted-foreground text-sm">
-          This usually takes under a minute. The page updates by itself.
+          This can take a minute or two. The page updates by itself.
         </p>
       </div>
     </div>
@@ -50,15 +51,6 @@ function Failed({ analysis }: { analysis: Analysis }) {
         label="Try again"
       />
     </div>
-  );
-}
-
-function Score({ analysis }: { analysis: Analysis }) {
-  return (
-    <p className="font-heading text-6xl font-[630] tracking-tight tabular-nums">
-      {analysis.score}
-      <span className="text-muted-foreground text-2xl font-normal">/100</span>
-    </p>
   );
 }
 
@@ -100,7 +92,7 @@ async function FitAnalysis({
       ) : analysis.status === "failed" ? (
         <Failed analysis={analysis} />
       ) : (
-        <Score analysis={analysis} />
+        <FitResult analysis={analysis} />
       )}
     </>
   );
