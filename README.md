@@ -62,6 +62,8 @@ To sign in with GitHub locally, [create an OAuth app](https://github.com/setting
 
 Other targets: `make migrate`, `make test`, `make lint` and `make down`.
 
+`make eval` scores the ten hand-labelled resume and job pairs in `api/tests/eval` with the model `LLM_PROVIDER` names, and reports the mean absolute error against the labels. It makes real model calls and takes several minutes on the local model, so CI doesn't run it.
+
 To run ruff, mypy and prettier on every commit, install the hooks once with `uvx pre-commit install`.
 
 ## Future work

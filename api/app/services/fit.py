@@ -184,12 +184,13 @@ class AnalysisError(Exception):
     """An analysis can't run; the message is shown to the user."""
 
 
-async def _analyze(
+async def analyze(
     sessionmaker: async_sessionmaker[AsyncSession],
     llm: LLMProvider,
     resume_id: uuid.UUID,
     job_description: str,
 ) -> Completion[Fit]:
+    """The whole pipeline for one resume and job: extract, retrieve, score."""
     requirements = (await extract_requirements(llm, job_description)).value
     wanted = [*requirements.must_have, *requirements.nice_to_have]
     if not wanted:
@@ -222,7 +223,7 @@ async def run_analysis(
     try:
         if not job_description:
             raise AnalysisError("The application has no job description.")
-        completion = await _analyze(sessionmaker, llm, resume_id, job_description)
+        completion = await analyze(sessionmaker, llm, resume_id, job_description)
     except AnalysisError as exc:
         values = {"status": AnalysisStatus.failed, "error": str(exc)}
     except LLMOutputError:

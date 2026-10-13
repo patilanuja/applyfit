@@ -1,4 +1,4 @@
-.PHONY: dev down migrate test lint api-client
+.PHONY: dev down migrate test lint api-client eval
 
 # Start Postgres, Redis, Ollama and the API in Docker, then the web app on the host.
 dev: .env
@@ -23,6 +23,11 @@ lint:
 	cd api && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests
 	pnpm --dir web lint
 	pnpm --dir web format:check
+
+# Score the labelled pairs in api/tests/eval with the configured model and report the
+# mean absolute error. It makes real model calls, so CI doesn't run it.
+eval:
+	cd api && uv run python -m tests.eval.run
 
 # Regenerate the web app's typed API client from the API's OpenAPI spec.
 api-client:
