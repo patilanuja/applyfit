@@ -1,0 +1,15 @@
+Senior Backend Engineer - Harbor Analytics (remote, US)
+
+We are looking for a senior backend engineer to build the APIs behind our logistics dashboards.
+
+Requirements
+- 5+ years of professional backend development
+- Strong Python, ideally with FastAPI or Django
+- PostgreSQL schema design and query tuning
+- Docker and a major cloud provider (AWS preferred)
+- Experience writing automated tests
+
+Nice to have
+- Terraform
+- Redis or another cache
+- Mentoring other engineers

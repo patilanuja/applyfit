@@ -1,0 +1,17 @@
+Priya Raman
+Software Engineer · Austin, TX
+
+Education
+B.S. Computer Science, University of Texas at Austin, 2025
+
+Experience
+Cobalt Labs - Software Engineering Intern, Summer 2024
+- Added two endpoints to a Flask API in Python and wrote their pytest tests.
+- Fixed N+1 queries in a PostgreSQL-backed report page.
+
+Projects
+- StudyBuddy: a FastAPI and PostgreSQL app for booking study rooms, deployed with Docker on Render.
+- Wrote a small Redis-backed rate limiter for a class project.
+
+Skills
+Python, Flask, FastAPI, PostgreSQL, Docker, Git, pytest

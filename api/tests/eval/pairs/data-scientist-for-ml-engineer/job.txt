@@ -1,0 +1,15 @@
+Machine Learning Engineer - Lumen Search
+
+Own the models behind our product search, from training to serving.
+
+Requirements
+- 4+ years of experience in ML or software engineering
+- Python and PyTorch or TensorFlow
+- Serving models in production: real-time APIs, latency budgets, monitoring
+- Docker and Kubernetes
+- Building data pipelines (Airflow, Spark or similar)
+
+Nice to have
+- Search or ranking models
+- Feature stores
+- MLflow or similar experiment tracking

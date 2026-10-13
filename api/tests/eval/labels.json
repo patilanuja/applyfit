@@ -1,0 +1,52 @@
+[
+  {
+    "id": "python-backend-strong",
+    "score": 100,
+    "why": "Must-haves 60/60: every one is shown, with numbers. Nice-to-haves 20/20: Terraform, Redis and mentoring are all there. Seniority 20/20: 7 years against 5+, with a senior title."
+  },
+  {
+    "id": "frontend-for-go-backend",
+    "score": 15,
+    "why": "Must-haves 5/60: no Go, gRPC, queues or Kubernetes; Node.js scripts and consuming APIs from the front end are a faint match for API design. Nice-to-haves 0/20. Seniority 10/20: 6 years in total, but none of them on the backend."
+  },
+  {
+    "id": "new-grad-for-senior-python",
+    "score": 37,
+    "why": "Must-haves 30/60: Python, FastAPI or Flask, PostgreSQL and Docker are shown, but only from an internship and projects, not production; no Kubernetes and no leading. Nice-to-haves 7/20: Redis in a class project, no healthcare. Seniority 0/20: a 2025 graduate for a 7+ year role."
+  },
+  {
+    "id": "data-scientist-for-ml-engineer",
+    "score": 54,
+    "why": "Must-haves 36/60: Python, PyTorch and Airflow pipelines are shown; serving and Docker/Kubernetes are missing, since the platform team ran her model. Nice-to-haves 0/20: no search, feature stores or tracking named. Seniority 18/20: 6 years, the last 4 close to the role."
+  },
+  {
+    "id": "devops-for-platform",
+    "score": 90,
+    "why": "Must-haves 60/60: all five shown at scale. Nice-to-haves 10/20: Go yes; payments is close to regulated but not stated as such; no GCP. Seniority 20/20: 10 years, senior title."
+  },
+  {
+    "id": "bootcamp-career-changer-junior",
+    "score": 85,
+    "why": "Must-haves 54/60: all shown, from bootcamp projects; code reviews not mentioned directly. Nice-to-haves 13/20: Jest and communication from teaching; no TypeScript. Seniority 18/20: fits a 0-2 year role that welcomes bootcamp graduates."
+  },
+  {
+    "id": "nurse-for-backend",
+    "score": 10,
+    "why": "Must-haves 0/60: no programming at all. Nice-to-haves 10/20: deep hospital experience, nothing on security. Seniority 0/20: no engineering years."
+  },
+  {
+    "id": "ios-for-android",
+    "score": 44,
+    "why": "Must-haves 24/60: offline-first storage and UI testing are shown on iOS; Android only through two React Native apps; no Kotlin or Compose. Nice-to-haves 10/20: strong iOS, no payments. Seniority 10/20: 7 years of mobile, but nowhere near 3 on Android."
+  },
+  {
+    "id": "staff-for-mid-level",
+    "score": 80,
+    "why": "Must-haves 54/60: Java, Spring Boot, REST and PostgreSQL are all strong; Docker isn't named, though Kubernetes implies containers. Nice-to-haves 20/20: Kafka and AWS. Seniority 6/20: 12 years and a staff title against a 2-5 year role is a real mismatch in the other direction."
+  },
+  {
+    "id": "analyst-for-data-engineer",
+    "score": 35,
+    "why": "Must-haves 18/60: Snowflake and some Python scripting are shown, not as production pipelines; no Spark or orchestration; warehouse use but not design. Nice-to-haves 12/20: dbt as a user and energy data, no Kafka. Seniority 5/20: 8 years, none as an engineer."
+  }
+]

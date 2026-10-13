@@ -1,0 +1,14 @@
+Backend Engineer (Go) - Streamyard Systems
+
+You will build the services that ingest and store millions of video events a day.
+
+Must have
+- 3+ years building backend services in Go
+- gRPC or REST API design
+- PostgreSQL or another relational database
+- Message queues such as Kafka or NATS
+- Running services on Kubernetes
+
+Nice to have
+- Prometheus and Grafana
+- Experience with video or streaming data

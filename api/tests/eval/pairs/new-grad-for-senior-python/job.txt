@@ -1,0 +1,14 @@
+Senior Python Engineer - Quarry Health
+
+Join the platform team that runs our patient scheduling APIs.
+
+Requirements
+- 7+ years of professional software development, 4+ with Python
+- Designing and running production APIs (FastAPI, Flask or Django)
+- PostgreSQL in production, including migrations and performance work
+- Docker and Kubernetes
+- Leading projects and reviewing other engineers' code
+
+Nice to have
+- Redis
+- Healthcare or HIPAA experience

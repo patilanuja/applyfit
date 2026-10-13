@@ -1,0 +1,15 @@
+Sofia Alvarez
+Mobile Engineer · Madrid, Spain
+
+Experience
+Rideshare Co - iOS Engineer, 2019-present
+- Built the driver app in Swift and SwiftUI, used by 80,000 drivers.
+- Moved networking to async/await and cut crash rate from 1.2% to 0.3%.
+- Added offline maps with Core Data and background sync.
+- Wrote XCTest UI tests and set up Fastlane for releases.
+
+Appvia Studio - Junior Mobile Developer, 2017-2019
+- Built two client apps in React Native for iOS and Android.
+
+Skills
+Swift, SwiftUI, UIKit, Core Data, XCTest, Fastlane, React Native, REST APIs

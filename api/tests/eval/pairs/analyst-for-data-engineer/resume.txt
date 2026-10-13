@@ -1,0 +1,15 @@
+Chloe Martin
+Data Analyst · Manchester, UK
+
+Experience
+Brightwater Energy - Senior Data Analyst, 2020-present
+- Write SQL in Snowflake for billing and usage reports used by finance and operations.
+- Built 25 Tableau dashboards; the customer churn dashboard is reviewed weekly by the board.
+- Automated a monthly Excel report with a Python script using pandas.
+- Worked with data engineers to define the tables for a new dbt model.
+
+Northside Council - Data Analyst, 2017-2020
+- Cleaned and reported on housing data in Excel and SQL Server.
+
+Skills
+SQL, Snowflake, Tableau, Excel, Python (pandas), dbt (as a user)

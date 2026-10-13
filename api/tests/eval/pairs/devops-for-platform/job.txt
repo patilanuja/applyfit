@@ -1,0 +1,15 @@
+Senior Platform Engineer - Tidewater Bank
+
+Build the internal platform our 300 engineers deploy to.
+
+Requirements
+- 6+ years in infrastructure, DevOps or platform roles
+- Kubernetes in production at scale
+- Infrastructure as code with Terraform
+- CI/CD pipelines and deployment strategies
+- Observability: metrics, logs, alerting
+
+Nice to have
+- Go
+- Experience in a regulated industry such as banking
+- GCP

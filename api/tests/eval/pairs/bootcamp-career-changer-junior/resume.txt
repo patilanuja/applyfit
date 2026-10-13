@@ -1,0 +1,17 @@
+Grace Mensah
+Full Stack Developer · Atlanta, GA
+
+Summary
+Former high school math teacher, now a full stack developer after a 16-week bootcamp.
+
+Experience
+Codeway Bootcamp - Student and Teaching Assistant, 2025
+- Built a recipe sharing app with React, Node.js, Express and PostgreSQL; deployed on Heroku.
+- Wrote Jest tests for the API and React Testing Library tests for forms.
+- Helped 20 students debug JavaScript as a teaching assistant.
+
+Eastside High School - Math Teacher, 2017-2024
+- Taught algebra and statistics to 150 students a year; built a grading tool in Google Sheets.
+
+Skills
+JavaScript, React, Node.js, Express, PostgreSQL, HTML, CSS, Git, Jest

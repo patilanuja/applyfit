@@ -1,0 +1,15 @@
+Junior Full Stack Developer - Gardenly
+
+Help build our plant care app. Great first engineering job.
+
+Requirements
+- 0-2 years of experience; bootcamp graduates welcome
+- JavaScript and React
+- Node.js and a REST API framework
+- SQL basics
+- Git and code reviews
+
+Nice to have
+- TypeScript
+- Testing with Jest or similar
+- Clear communication with non-technical teammates

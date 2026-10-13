@@ -1,0 +1,15 @@
+Arjun Mehta
+Staff Software Engineer · Toronto, Canada
+
+Experience
+Cloudnest - Staff Software Engineer, 2020-present
+- Lead architecture for the storage platform: Java and Spring Boot services on Kubernetes.
+- Designed the event pipeline on Kafka that handles 5 billion events a day.
+- Set technical direction for four teams and run the architecture review.
+
+Mapleware - Senior Software Engineer, 2014-2020
+- Built REST APIs in Java and Spring for the billing product.
+- Moved the team from Oracle to PostgreSQL with zero downtime.
+
+Skills
+Java, Spring Boot, Kafka, Kubernetes, PostgreSQL, AWS, system design

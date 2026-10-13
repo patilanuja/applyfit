@@ -1,0 +1,16 @@
+Tomasz Nowak
+DevOps Engineer · Kraków, Poland
+
+Experience
+Sigma Payments - Senior DevOps Engineer, 2019-present
+- Run 9 Kubernetes clusters on AWS EKS for 120 services; wrote the Helm charts and ArgoCD setup.
+- Wrote all infrastructure in Terraform, with modules used by six teams.
+- Built CI/CD in GitHub Actions with canary deploys; deploys went from weekly to 40 a day.
+- Set up Prometheus, Grafana and PagerDuty alerting; led the incident review process.
+- Write Go and Python tools for cluster upgrades and cost reports.
+
+Kloud Hosting - Systems Administrator, 2015-2019
+- Ran Linux servers, Nginx and PostgreSQL backups for 200 customer sites.
+
+Skills
+Kubernetes, AWS, Terraform, Helm, ArgoCD, GitHub Actions, Prometheus, Grafana, Go, Python, Linux

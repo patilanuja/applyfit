@@ -1,0 +1,15 @@
+Lucas Ferreira
+Frontend Engineer · Lisbon, Portugal
+
+Experience
+Pixelmint - Frontend Engineer, 2020-present
+- Built the customer dashboard in React and TypeScript with Next.js.
+- Wrote a design system of 40 components with Storybook and visual tests.
+- Cut the main bundle by 35% with code splitting and image work.
+
+Brightdesk - Junior Web Developer, 2018-2020
+- Built marketing pages in HTML, CSS and jQuery.
+- Wrote small Node.js scripts to resize and upload images.
+
+Skills
+React, TypeScript, Next.js, CSS, Storybook, Jest, Node.js (scripts)

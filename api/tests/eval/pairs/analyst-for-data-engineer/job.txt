@@ -1,0 +1,15 @@
+Data Engineer - Voltline
+
+Build and run the pipelines that move meter data into our warehouse.
+
+Requirements
+- 3+ years as a data engineer or backend engineer
+- Python for production data pipelines
+- Spark or another distributed processing framework
+- Orchestration with Airflow or Dagster
+- Data warehouse design (Snowflake, BigQuery or Redshift)
+
+Nice to have
+- dbt
+- Energy or utilities data
+- Streaming with Kafka

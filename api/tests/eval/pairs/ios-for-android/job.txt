@@ -1,0 +1,14 @@
+Senior Android Engineer - Paygo Wallet
+
+Lead development of our Android app for 2 million users.
+
+Requirements
+- 5+ years of mobile development, 3+ on Android
+- Kotlin and Jetpack Compose
+- Offline-first architecture and local storage
+- Automated UI testing
+- Publishing and maintaining apps in the Play Store
+
+Nice to have
+- Payments or fintech
+- Experience with iOS as well

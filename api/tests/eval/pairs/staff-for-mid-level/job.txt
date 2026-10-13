@@ -1,0 +1,14 @@
+Software Engineer II - Brightpath Learning
+
+Join a small team building the services behind our course catalog.
+
+Requirements
+- 2-5 years of experience
+- Java and Spring Boot
+- REST API development
+- PostgreSQL or MySQL
+- Docker
+
+Nice to have
+- Kafka
+- AWS

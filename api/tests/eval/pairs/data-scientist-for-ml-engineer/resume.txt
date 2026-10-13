@@ -1,0 +1,15 @@
+Hannah Becker
+Data Scientist · Berlin, Germany
+
+Experience
+Northbeam Retail - Data Scientist, 2020-present
+- Built demand forecasting models in Python with pandas, scikit-learn and LightGBM.
+- Trained a PyTorch model to tag product images; 91% accuracy on 300 categories.
+- Wrote SQL in BigQuery for weekly sales reports used by 12 teams.
+- Shipped one model as a batch job on Airflow; the platform team ran it in production.
+
+Kantwerk Consulting - Data Analyst, 2018-2020
+- Built Tableau dashboards and ran A/B test analysis for e-commerce clients.
+
+Skills
+Python, pandas, scikit-learn, PyTorch, SQL, BigQuery, Airflow, Tableau

@@ -1,0 +1,20 @@
+Maya Okafor
+Senior Backend Engineer · Chicago, IL
+
+Summary
+Backend engineer with 7 years building Python APIs and the data stores behind them.
+
+Experience
+Fernway Freight - Senior Backend Engineer, 2021-present
+- Built the shipment tracking API in Python and FastAPI, serving 2,500 requests per second.
+- Moved 30 services from EC2 to Docker on AWS ECS and wrote the Terraform for them.
+- Designed the PostgreSQL schema for rates and invoices; cut slow queries from 4 s to 120 ms.
+- Mentor three engineers and lead the backend on-call rotation.
+
+Ledgerline - Backend Engineer, 2018-2021
+- Wrote Django and Celery services for payment reconciliation.
+- Added Redis caching that cut database load by 40%.
+- Introduced pytest and GitHub Actions CI for eight repositories.
+
+Skills
+Python, FastAPI, Django, PostgreSQL, Redis, Docker, AWS, Terraform, pytest
