@@ -7,6 +7,8 @@ import time
 import uuid
 from typing import Any
 
+from opentelemetry import metrics, trace
+from opentelemetry.trace import StatusCode
 from pydantic import BaseModel, Field
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -16,6 +18,20 @@ from app.models import AnalysisStatus, Application, FitAnalysis
 from app.services.retrieval import nearest_chunks
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
+meter = metrics.get_meter(__name__)
+
+# Prometheus shows these as fit_analyses_total, fit_latency_seconds and
+# llm_tokens_total.
+analyses_counter = meter.create_counter(
+    "fit.analyses", description="Fit analyses finished, by status"
+)
+latency_histogram = meter.create_histogram(
+    "fit.latency", unit="s", description="Time to run a fit analysis, by status"
+)
+tokens_counter = meter.create_counter(
+    "llm.tokens", unit="{token}", description="LLM tokens, by direction and model"
+)
 
 # Resume chunks retrieved for each requirement.
 CHUNKS_PER_REQUIREMENT = 3
@@ -38,12 +54,31 @@ async def complete_json_with_retry[T: BaseModel](
     llm: LLMProvider, prompt: str, schema: type[T]
 ) -> Completion[T]:
     """Ask the LLM for JSON; if the reply is invalid, ask once more, saying why."""
+    span = trace.get_current_span()
     try:
-        return await llm.complete_json(prompt, schema)
+        completion = await llm.complete_json(prompt, schema)
     except LLMOutputError as exc:
         logger.info("invalid %s reply, retrying: %s", schema.__name__, exc)
+        span.add_event("retry after invalid output", {"error": str(exc)[:500]})
         retry = RETRY_PROMPT.format(prompt=prompt, output=exc.output, error=exc)
-        return await llm.complete_json(retry, schema)
+        completion = await llm.complete_json(retry, schema)
+    span.set_attributes(
+        {
+            "llm.provider": llm.name,
+            "llm.model": completion.model,
+            "llm.tokens_in": completion.tokens_in,
+            "llm.tokens_out": completion.tokens_out,
+        }
+    )
+    for direction, count in (
+        ("in", completion.tokens_in),
+        ("out", completion.tokens_out),
+    ):
+        tokens_counter.add(
+            count,
+            {"direction": direction, "provider": llm.name, "model": completion.model},
+        )
+    return completion
 
 
 class Requirements(BaseModel):
@@ -82,6 +117,7 @@ Reply with JSON only.
 _JD_TAG = re.compile(r"<\s*/?\s*job_description\s*>", re.IGNORECASE)
 
 
+@tracer.start_as_current_span("fit.extract_requirements")
 async def extract_requirements(
     llm: LLMProvider, job_description: str
 ) -> Completion[Requirements]:
@@ -90,6 +126,7 @@ async def extract_requirements(
     return await complete_json_with_retry(llm, prompt, Requirements)
 
 
+@tracer.start_as_current_span("fit.retrieve")
 async def retrieve_evidence(
     session: AsyncSession,
     llm: LLMProvider,
@@ -109,6 +146,9 @@ async def retrieve_evidence(
             session, resume_id, query, CHUNKS_PER_REQUIREMENT
         ):
             evidence.setdefault(chunk.id, chunk.content)
+    trace.get_current_span().set_attributes(
+        {"fit.requirements": len(requirements), "fit.chunks": len(evidence)}
+    )
     return list(evidence.values())
 
 
@@ -162,6 +202,7 @@ def _bullets(items: list[str]) -> str:
     return "\n".join(f"- {item}" for item in items) or "- none"
 
 
+@tracer.start_as_current_span("fit.score")
 async def score_fit(
     llm: LLMProvider, requirements: Requirements, evidence: list[str]
 ) -> Completion[Fit]:
@@ -172,7 +213,9 @@ async def score_fit(
         seniority=requirements.seniority,
         excerpts="\n\n".join(evidence),
     )
-    return await complete_json_with_retry(llm, prompt, Fit)
+    completion = await complete_json_with_retry(llm, prompt, Fit)
+    trace.get_current_span().set_attribute("fit.score", completion.value.score)
+    return completion
 
 
 def input_hash(resume_id: uuid.UUID, job_description: str) -> str:
@@ -201,12 +244,15 @@ async def analyze(
     return await score_fit(llm, requirements, evidence)
 
 
+@tracer.start_as_current_span("fit.analysis")
 async def run_analysis(
     sessionmaker: async_sessionmaker[AsyncSession],
     llm: LLMProvider,
     analysis_id: uuid.UUID,
 ) -> None:
     """Run a queued analysis and save its result, or why it failed."""
+    span = trace.get_current_span()
+    span.set_attribute("fit.analysis_id", str(analysis_id))
     started = time.monotonic()
     async with sessionmaker() as session:
         analysis = await session.get(FitAnalysis, analysis_id)
@@ -255,7 +301,14 @@ async def run_analysis(
             # Of the text scored, which may have been edited since it was queued.
             "input_hash": input_hash(resume_id, job_description),
         }
-    values["latency_ms"] = round((time.monotonic() - started) * 1000)
+    seconds = time.monotonic() - started
+    values["latency_ms"] = round(seconds * 1000)
+    status = values["status"].value
+    span.set_attribute("fit.status", status)
+    if status == AnalysisStatus.failed:
+        span.set_status(StatusCode.ERROR, values["error"])
+    analyses_counter.add(1, {"status": status})
+    latency_histogram.record(seconds, {"status": status})
     async with sessionmaker() as session:
         await session.execute(
             update(FitAnalysis).where(FitAnalysis.id == analysis_id).values(values)

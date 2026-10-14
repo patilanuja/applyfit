@@ -10,7 +10,7 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from opentelemetry import metrics, trace
 from opentelemetry.sdk.metrics import MeterProvider
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader, NumberDataPoint
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -50,6 +50,34 @@ def spans(
     exporter, _ = _telemetry
     exporter.clear()
     return exporter
+
+
+Points = dict[tuple[str, frozenset[tuple[str, object]]], float]
+
+
+@pytest.fixture
+def read_metrics(
+    _telemetry: tuple[InMemorySpanExporter, InMemoryMetricReader],
+) -> Callable[[], Points]:
+    """Every metric point so far: sums and counters by value, histograms by count."""
+    _, reader = _telemetry
+
+    def read() -> Points:
+        points: Points = {}
+        data = reader.get_metrics_data()
+        for resource in data.resource_metrics if data else []:
+            for scope in resource.scope_metrics:
+                for metric in scope.metrics:
+                    for point in metric.data.data_points:
+                        attributes = frozenset((point.attributes or {}).items())
+                        points[(metric.name, attributes)] = (
+                            point.value
+                            if isinstance(point, NumberDataPoint)
+                            else point.count
+                        )
+        return points
+
+    return read
 
 
 @pytest.fixture

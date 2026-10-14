@@ -1,10 +1,13 @@
 import asyncio
 import json
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import StatusCode
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
@@ -31,6 +34,7 @@ from app.services.fit import (
     run_analysis,
     score_fit,
 )
+from tests.conftest import Points
 from tests.fake_llm import FakeLLM, embedding
 
 JOB_DESCRIPTION = """\
@@ -430,3 +434,71 @@ def test_the_app_fails_interrupted_analyses_when_its_worker_starts(
 
     status, _ = asyncio.run(_status_and_error(database_url, analysis_id))
     assert status == AnalysisStatus.failed
+
+
+def test_an_analysis_is_traced_and_counted(
+    db_settings: Settings,
+    database_url: str,
+    llm: FakeLLM,
+    spans: InMemorySpanExporter,
+    read_metrics: Callable[[], Points],
+) -> None:
+    llm.replies = [json.dumps(REQUIREMENTS), "not json", json.dumps(FIT)]
+    before = read_metrics()
+
+    analysis = _run_analysis(database_url, llm)
+
+    by_name = {span.name: span for span in spans.get_finished_spans()}
+    run = by_name["fit.analysis"]
+    assert run.attributes == {
+        "fit.analysis_id": str(analysis.id),
+        "fit.status": "done",
+    }
+    steps = ["fit.extract_requirements", "fit.retrieve", "fit.score"]
+    assert run.context is not None
+    for step in steps:
+        parent = by_name[step].parent
+        assert parent is not None
+        assert parent.span_id == run.context.span_id
+    score = by_name["fit.score"]
+    assert score.attributes is not None
+    assert score.attributes["fit.score"] == 72
+    assert score.attributes["llm.provider"] == "fake"
+    assert score.attributes["llm.model"] == "fake-chat"
+    assert [event.name for event in score.events] == ["retry after invalid output"]
+    retrieve = by_name["fit.retrieve"].attributes
+    assert retrieve is not None
+    assert retrieve["fit.requirements"] == 3
+    # Three per requirement from a five-chunk resume, each kept once.
+    assert 3 <= int(str(retrieve["fit.chunks"])) <= 5
+
+    after = read_metrics()
+
+    def added(name: str, **attributes: object) -> float:
+        key = (name, frozenset(attributes.items()))
+        return after.get(key, 0) - before.get(key, 0)
+
+    assert added("fit.analyses", status="done") == 1
+    assert added("fit.latency", status="done") == 1
+    tokens = {"provider": "fake", "model": "fake-chat"}
+    assert added("llm.tokens", direction="in", **tokens) > 0
+    assert added("llm.tokens", direction="out", **tokens) > 0
+
+
+def test_a_failed_analysis_is_marked_as_an_error(
+    db_settings: Settings,
+    database_url: str,
+    llm: FakeLLM,
+    spans: InMemorySpanExporter,
+    read_metrics: Callable[[], Points],
+) -> None:
+    llm.down = True
+    before = read_metrics().get(("fit.analyses", frozenset({("status", "failed")})), 0)
+
+    _run_analysis(database_url, llm)
+
+    run = next(s for s in spans.get_finished_spans() if s.name == "fit.analysis")
+    assert run.status.status_code == StatusCode.ERROR
+    assert run.status.description == "The model is unavailable. Try again later."
+    after = read_metrics()[("fit.analyses", frozenset({("status", "failed")}))]
+    assert after - before == 1
