@@ -1,17 +1,14 @@
 from collections.abc import AsyncIterator
 
+import sqlalchemy.ext.asyncio
 from fastapi import Request
-from sqlalchemy.ext.asyncio import (
-    AsyncEngine,
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 
 def create_engine(database_url: str) -> AsyncEngine:
     # pool_pre_ping drops connections the server closed, e.g. after Neon scales to zero.
-    return create_async_engine(database_url, pool_pre_ping=True)
+    # Looked up on the module at call time, so OpenTelemetry's wrapper applies.
+    return sqlalchemy.ext.asyncio.create_async_engine(database_url, pool_pre_ping=True)
 
 
 def create_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

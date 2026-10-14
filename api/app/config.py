@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     # Groq makes no embeddings, so LLM_PROVIDER=groq embeds with Gemini.
     groq_api_key: SecretStr = SecretStr("")
     groq_chat_model: str = "openai/gpt-oss-120b"
+
+    # OpenTelemetry: an OTLP/HTTP endpoint such as http://otel-lgtm:4318. Empty
+    # exports nothing. Grafana Cloud's auth goes in OTEL_EXPORTER_OTLP_HEADERS.
+    otel_exporter_otlp_endpoint: str = ""
+    # Share of traces kept: all locally, fewer in prod to stay under free caps.
+    otel_traces_sample_rate: float = Field(default=1.0, ge=0, le=1)
 
     @model_validator(mode="after")
     def require_auth_secret_in_prod(self) -> "Settings":

@@ -8,6 +8,12 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from opentelemetry import metrics, trace
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.community.postgres import PostgresContainer
@@ -22,6 +28,28 @@ API_DIR = Path(__file__).resolve().parent.parent
 
 
 TEST_AUTH_SECRET = "test-secret-that-is-at-least-32-bytes-long"
+
+
+@pytest.fixture(scope="session")
+def _telemetry() -> tuple[InMemorySpanExporter, InMemoryMetricReader]:
+    """Global providers that keep telemetry in memory; set once, as OTel allows."""
+    exporter = InMemorySpanExporter()
+    tracer_provider = TracerProvider()
+    tracer_provider.add_span_processor(SimpleSpanProcessor(exporter))
+    trace.set_tracer_provider(tracer_provider)
+    reader = InMemoryMetricReader()
+    metrics.set_meter_provider(MeterProvider(metric_readers=[reader]))
+    return exporter, reader
+
+
+@pytest.fixture
+def spans(
+    _telemetry: tuple[InMemorySpanExporter, InMemoryMetricReader],
+) -> InMemorySpanExporter:
+    """The spans finished during the test."""
+    exporter, _ = _telemetry
+    exporter.clear()
+    return exporter
 
 
 @pytest.fixture

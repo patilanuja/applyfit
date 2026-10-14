@@ -14,6 +14,7 @@ from app.errors import ERROR_RESPONSES, add_error_handlers
 from app.llm import create_provider
 from app.routers import analyses, applications, auth, health, me, resumes
 from app.services.fit import fail_interrupted, run_analysis
+from app.telemetry import instrument_app, set_up_telemetry
 from app.worker import BLPOP_TIMEOUT_SECONDS, run_worker
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    set_up_telemetry(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -71,6 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
     app.state.settings = settings
+    instrument_app(app)
     add_error_handlers(app)
     # Health stays at the root for Render's health check; everything else is versioned.
     app.include_router(health.router)
