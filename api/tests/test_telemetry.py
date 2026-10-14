@@ -1,18 +1,22 @@
 import asyncio
 import json
+import logging
+import sys
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from opentelemetry import trace
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from redis.asyncio import Redis
 
 from app.config import Settings
 from app.llm.ollama import OllamaProvider
 from app.queue import enqueue
-from app.telemetry import SERVICE_NAME, build_providers
+from app.telemetry import SERVICE_NAME, build_providers, json_formatter
 from tests.conftest import MakeToken, bearer
 
 
@@ -82,7 +86,7 @@ def test_llm_calls_are_traced(ollama_url: str, spans: InMemorySpanExporter) -> N
 
 
 def test_providers_name_the_service_and_sample(settings: Settings) -> None:
-    tracer_provider, meter_provider = build_providers(
+    tracer_provider, meter_provider, logger_provider = build_providers(
         settings.model_copy(
             update={
                 "otel_exporter_otlp_endpoint": "http://collector:4318/",
@@ -95,3 +99,39 @@ def test_providers_name_the_service_and_sample(settings: Settings) -> None:
     assert "TraceIdRatioBased{0.2}" in tracer_provider.sampler.get_description()
     tracer_provider.shutdown()
     meter_provider.shutdown()
+    logger_provider.shutdown()
+
+
+def _record(message: str, exc_info: Any = None) -> logging.LogRecord:
+    return logging.LogRecord(
+        "app.worker", logging.WARNING, __file__, 1, message, (), exc_info
+    )
+
+
+def test_logs_are_json_with_the_trace_and_span(spans: InMemorySpanExporter) -> None:
+    with trace.get_tracer(__name__).start_as_current_span("job") as span:
+        line = json_formatter().format(_record("job job-1 failed"))
+
+    logged = json.loads(line)
+    context = span.get_span_context()
+    assert logged["event"] == "job job-1 failed"
+    assert logged["level"] == "warning"
+    assert logged["logger"] == "app.worker"
+    assert logged["timestamp"].endswith("Z")
+    assert logged["trace_id"] == format(context.trace_id, "032x")
+    assert logged["span_id"] == format(context.span_id, "016x")
+
+
+def test_logs_outside_a_span_have_no_trace_ids() -> None:
+    logged = json.loads(json_formatter().format(_record("starting")))
+
+    assert "trace_id" not in logged
+
+
+def test_exceptions_are_logged_with_their_traceback() -> None:
+    try:
+        raise RuntimeError("boom")
+    except RuntimeError:
+        line = json_formatter().format(_record("failed", sys.exc_info()))
+
+    assert "RuntimeError: boom" in json.loads(line)["exception"]

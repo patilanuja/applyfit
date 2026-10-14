@@ -1,17 +1,28 @@
-"""OpenTelemetry: traces and metrics, sent over OTLP to Grafana when configured.
+"""OpenTelemetry: traces, metrics and logs, sent over OTLP to Grafana when set.
 
 Libraries are instrumented once per process: every request, query, Redis
-command and LLM call becomes a span, with no code at the call sites.
+command and LLM call becomes a span, with no code at the call sites. Logs are
+JSON lines carrying the trace and span ids, so Grafana can link them.
 """
 
+import logging
+from collections.abc import MutableMapping
+from typing import Any
+
+import structlog
 from fastapi import FastAPI
 from opentelemetry import metrics, trace
+from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.httpx import HTTPX2ClientInstrumentor
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
 from opentelemetry.instrumentation.redis import RedisInstrumentor
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+from opentelemetry.logs import set_logger_provider
+from opentelemetry.sdk.logs import LoggerProvider
+from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import Resource
@@ -28,7 +39,9 @@ UNTRACED_URLS = "/health$"
 _set_up = False
 
 
-def build_providers(settings: Settings) -> tuple[TracerProvider, MeterProvider]:
+def build_providers(
+    settings: Settings,
+) -> tuple[TracerProvider, MeterProvider, LoggerProvider]:
     """Providers that export to the settings' OTLP endpoint."""
     endpoint = settings.otel_exporter_otlp_endpoint.rstrip("/")
     resource = Resource.create(
@@ -49,7 +62,38 @@ def build_providers(settings: Settings) -> tuple[TracerProvider, MeterProvider]:
             )
         ],
     )
-    return tracer_provider, meter_provider
+    logger_provider = LoggerProvider(resource=resource)
+    logger_provider.add_log_record_processor(
+        BatchLogRecordProcessor(OTLPLogExporter(endpoint=f"{endpoint}/v1/logs"))
+    )
+    return tracer_provider, meter_provider, logger_provider
+
+
+def _add_trace_ids(
+    logger: Any, method_name: str, event: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
+    context = trace.get_current_span().get_span_context()
+    if context.is_valid:
+        event["trace_id"] = format(context.trace_id, "032x")
+        event["span_id"] = format(context.span_id, "016x")
+    return event
+
+
+def json_formatter() -> logging.Formatter:
+    """Renders standard library log records as JSON with structlog."""
+    return structlog.stdlib.ProcessorFormatter(
+        foreign_pre_chain=[
+            structlog.stdlib.add_log_level,
+            structlog.stdlib.add_logger_name,
+            structlog.processors.TimeStamper(fmt="iso", utc=True),
+            _add_trace_ids,
+        ],
+        processors=[
+            structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+            structlog.processors.format_exc_info,
+            structlog.processors.JSONRenderer(),
+        ],
+    )
 
 
 def set_up_telemetry(settings: Settings) -> None:
@@ -62,10 +106,17 @@ def set_up_telemetry(settings: Settings) -> None:
     if _set_up:
         return
     _set_up = True
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    console = logging.StreamHandler()
+    console.setFormatter(json_formatter())
+    root.addHandler(console)
     if settings.otel_exporter_otlp_endpoint:
-        tracer_provider, meter_provider = build_providers(settings)
+        tracer_provider, meter_provider, logger_provider = build_providers(settings)
         trace.set_tracer_provider(tracer_provider)
         metrics.set_meter_provider(meter_provider)
+        set_logger_provider(logger_provider)
+        root.addHandler(LoggingHandler(logger_provider=logger_provider))
     SQLAlchemyInstrumentor().instrument()
     RedisInstrumentor().instrument()
     # The LLM providers call their APIs with httpx2.
