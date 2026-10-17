@@ -60,6 +60,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://applyfit:applyfit@postgres:5432/applyfit
       REDIS_URL: redis://redis:6379/0
       OLLAMA_BASE_URL: http://ollama:11434
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
     ports:
       - "8000:8000"
     volumes:
@@ -70,6 +71,16 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      otel-lgtm:
+        condition: service_started
+
+  # Grafana with Prometheus, Tempo and Loki behind one OTLP endpoint, for local
+  # traces, metrics and logs. Grafana is on 3001, as Next.js has 3000.
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.44.0
+    ports:
+      - "3001:3000"
+      - "4318:4318"
 
 volumes:
   pgdata:

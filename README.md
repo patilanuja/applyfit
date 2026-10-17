@@ -50,13 +50,14 @@ cd applyfit
 make dev
 ```
 
-`make dev` creates `.env` from `.env.example` with a random `AUTH_SECRET` if it doesn't exist, starts Postgres, Redis, Ollama and the API in Docker, applies database migrations, then runs the web app on your machine. The first run pulls the Ollama models (about 2 GB), so give it a few minutes.
+`make dev` creates `.env` from `.env.example` with a random `AUTH_SECRET` if it doesn't exist, starts Postgres, Redis, Ollama, Grafana and the API in Docker, applies database migrations, then runs the web app on your machine. The first run pulls the Ollama models (about 2 GB), so give it a few minutes.
 
 | Service | URL |
 | --- | --- |
 | Web | http://localhost:3000 |
 | API | http://localhost:8000 |
 | API docs | http://localhost:8000/docs |
+| Grafana | http://localhost:3001 |
 
 To sign in with GitHub locally, [create an OAuth app](https://github.com/settings/applications/new) with the callback URL `http://localhost:3000/api/auth/callback/github`. Put its client ID and secret in `.env` as `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET`.
 
