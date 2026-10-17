@@ -27,7 +27,10 @@ analyses_counter = meter.create_counter(
     "fit.analyses", description="Fit analyses finished, by status"
 )
 latency_histogram = meter.create_histogram(
-    "fit.latency", unit="s", description="Time to run a fit analysis, by status"
+    "fit.latency",
+    unit="s",
+    description="Time to run a fit analysis, by status",
+    explicit_bucket_boundaries_advisory=[5, 10, 20, 30, 45, 60, 90, 120, 180, 300],
 )
 tokens_counter = meter.create_counter(
     "llm.tokens", unit="{token}", description="LLM tokens, by direction and model"

@@ -10,7 +10,11 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from opentelemetry import metrics, trace
 from opentelemetry.sdk.metrics import MeterProvider
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader, NumberDataPoint
+from opentelemetry.sdk.metrics.export import (
+    HistogramDataPoint,
+    InMemoryMetricReader,
+    NumberDataPoint,
+)
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -50,6 +54,27 @@ def spans(
     exporter, _ = _telemetry
     exporter.clear()
     return exporter
+
+
+@pytest.fixture
+def metric_reader(
+    _telemetry: tuple[InMemorySpanExporter, InMemoryMetricReader],
+) -> InMemoryMetricReader:
+    _, reader = _telemetry
+    return reader
+
+
+def histogram_bounds(reader: InMemoryMetricReader, name: str) -> list[float]:
+    """The bucket bounds of the named histogram, once it has a point."""
+    data = reader.get_metrics_data()
+    assert data is not None
+    for resource in data.resource_metrics:
+        for scope in resource.scope_metrics:
+            for metric in scope.metrics:
+                point = metric.data.data_points[0]
+                if metric.name == name and isinstance(point, HistogramDataPoint):
+                    return list(point.explicit_bounds)
+    raise AssertionError(f"no {name} histogram")
 
 
 Points = dict[tuple[str, frozenset[tuple[str, object]]], float]

@@ -10,14 +10,22 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from opentelemetry import trace
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from redis.asyncio import Redis
 
 from app.config import Settings
 from app.llm.ollama import OllamaProvider
 from app.queue import enqueue
-from app.telemetry import SERVICE_NAME, build_providers, json_formatter
-from tests.conftest import MakeToken, bearer
+from app.telemetry import (
+    LATENCY_VIEWS,
+    LLM_CALL_BUCKETS_MS,
+    SERVICE_NAME,
+    build_providers,
+    json_formatter,
+)
+from tests.conftest import MakeToken, bearer, histogram_bounds
 
 
 def _names(spans: InMemorySpanExporter) -> list[str]:
@@ -135,3 +143,15 @@ def test_exceptions_are_logged_with_their_traceback() -> None:
         line = json_formatter().format(_record("failed", sys.exc_info()))
 
     assert "RuntimeError: boom" in json.loads(line)["exception"]
+
+
+def test_llm_call_latency_has_buckets_up_to_two_minutes() -> None:
+    reader = InMemoryMetricReader()
+    provider = MeterProvider(views=LATENCY_VIEWS, metric_readers=[reader])
+    histogram = provider.get_meter("httpx").create_histogram(
+        "http.client.duration", unit="ms"
+    )
+    histogram.record(45_000)
+
+    assert histogram_bounds(reader, "http.client.duration") == LLM_CALL_BUCKETS_MS
+    provider.shutdown()

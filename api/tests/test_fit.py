@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 from sqlalchemy import insert
@@ -34,7 +35,7 @@ from app.services.fit import (
     run_analysis,
     score_fit,
 )
-from tests.conftest import Points
+from tests.conftest import Points, histogram_bounds
 from tests.fake_llm import FakeLLM, embedding
 
 JOB_DESCRIPTION = """\
@@ -442,6 +443,7 @@ def test_an_analysis_is_traced_and_counted(
     llm: FakeLLM,
     spans: InMemorySpanExporter,
     read_metrics: Callable[[], Points],
+    metric_reader: InMemoryMetricReader,
 ) -> None:
     llm.replies = [json.dumps(REQUIREMENTS), "not json", json.dumps(FIT)]
     before = read_metrics()
@@ -480,6 +482,7 @@ def test_an_analysis_is_traced_and_counted(
 
     assert added("fit.analyses", status="done") == 1
     assert added("fit.latency", status="done") == 1
+    assert histogram_bounds(metric_reader, "fit.latency")[-1] == 300
     tokens = {"provider": "fake", "model": "fake-chat"}
     assert added("llm.tokens", direction="in", **tokens) > 0
     assert added("llm.tokens", direction="out", **tokens) > 0

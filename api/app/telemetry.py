@@ -25,6 +25,7 @@ from opentelemetry.sdk.logs import LoggerProvider
 from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation, View
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -35,6 +36,29 @@ from app.config import Settings
 SERVICE_NAME = "applyfit-api"
 # Render's health check and the keep-warm ping would drown out real traffic.
 UNTRACED_URLS = "/health$"
+
+# The default buckets stop at 10 s, but an LLM call can take up to two minutes.
+LLM_CALL_BUCKETS_MS = [
+    250,
+    500,
+    1000,
+    2500,
+    5000,
+    10000,
+    20000,
+    30000,
+    45000,
+    60000,
+    90000,
+    120000,
+]
+# Outgoing HTTP calls are all LLM calls, in this app.
+LATENCY_VIEWS = [
+    View(
+        instrument_name="http.client.duration",
+        aggregation=ExplicitBucketHistogramAggregation(LLM_CALL_BUCKETS_MS),
+    )
+]
 
 _set_up = False
 
@@ -56,6 +80,7 @@ def build_providers(
     )
     meter_provider = MeterProvider(
         resource=resource,
+        views=LATENCY_VIEWS,
         metric_readers=[
             PeriodicExportingMetricReader(
                 OTLPMetricExporter(endpoint=f"{endpoint}/v1/metrics")
