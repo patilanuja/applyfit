@@ -1,0 +1,8 @@
+# Loads dashboard.json into the otel-lgtm Grafana from Docker Compose.
+apiVersion: 1
+
+providers:
+  - name: ApplyFit
+    type: file
+    options:
+      path: /otel-lgtm/applyfit/dashboard.json

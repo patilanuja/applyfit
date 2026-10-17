@@ -65,6 +65,8 @@ Other targets: `make migrate`, `make test`, `make lint` and `make down`.
 
 `make eval` scores the ten hand-labelled resume and job pairs in `api/tests/eval` with the model `LLM_PROVIDER` names, and reports the mean absolute error against the labels. It makes real model calls and takes several minutes on the local model, so CI doesn't run it.
 
+Grafana has an ApplyFit API dashboard, loaded from `observability/dashboard.json`: API p95 latency, error rate, analyses per day and LLM call latency. The API's traces and logs are under Explore, and a log line links to its trace.
+
 To run ruff, mypy and prettier on every commit, install the hooks once with `uvx pre-commit install`.
 
 ## Future work

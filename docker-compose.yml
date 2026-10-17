@@ -81,6 +81,9 @@ services:
     ports:
       - "3001:3000"
       - "4318:4318"
+    volumes:
+      - ./observability/dashboard.json:/otel-lgtm/applyfit/dashboard.json:ro
+      - ./observability/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/applyfit.yaml:ro
 
 volumes:
   pgdata:
