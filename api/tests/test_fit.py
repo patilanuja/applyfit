@@ -505,3 +505,21 @@ def test_a_failed_analysis_is_marked_as_an_error(
     assert run.status.description == "The model is unavailable. Try again later."
     after = read_metrics()[("fit.analyses", frozenset({("status", "failed")}))]
     assert after - before == 1
+
+
+def test_the_worker_reports_no_analyses_when_it_starts(
+    db_settings: Settings, redis_url: str, read_metrics: Callable[[], Points]
+) -> None:
+    before = read_metrics()
+    settings = db_settings.model_copy(
+        update={"redis_url": redis_url, "run_worker": True}
+    )
+
+    with TestClient(create_app(settings)):
+        pass
+
+    after = read_metrics()
+    for status in ("done", "failed"):
+        key = ("fit.analyses", frozenset({("status", status)}))
+        assert key in after
+        assert after[key] == before.get(key, 0)

@@ -13,7 +13,11 @@ from app.db import create_engine, create_sessionmaker
 from app.errors import ERROR_RESPONSES, add_error_handlers
 from app.llm import create_provider
 from app.routers import analyses, applications, auth, health, me, resumes
-from app.services.fit import fail_interrupted, run_analysis
+from app.services.fit import (
+    fail_interrupted,
+    run_analysis,
+    start_counting_analyses,
+)
 from app.telemetry import instrument_app, set_up_telemetry
 from app.worker import BLPOP_TIMEOUT_SECONDS, run_worker
 
@@ -51,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 logger.warning(
                     "could not check for interrupted analyses", exc_info=True
                 )
+            start_counting_analyses()
             worker = asyncio.create_task(run_worker(worker_redis, handle))
         yield
         if worker:

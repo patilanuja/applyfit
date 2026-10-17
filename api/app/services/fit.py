@@ -36,6 +36,17 @@ tokens_counter = meter.create_counter(
     "llm.tokens", unit="{token}", description="LLM tokens, by direction and model"
 )
 
+
+def start_counting_analyses() -> None:
+    """Report no analyses yet, by status.
+
+    A Prometheus counter that first appears at 1 has no increase to show, so
+    without this the first analysis after each restart wouldn't be counted.
+    """
+    for status in (AnalysisStatus.done, AnalysisStatus.failed):
+        analyses_counter.add(0, {"status": status.value})
+
+
 # Resume chunks retrieved for each requirement.
 CHUNKS_PER_REQUIREMENT = 3
 
