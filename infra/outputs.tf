@@ -3,3 +3,9 @@ output "database_url" {
   value       = local.database_url
   sensitive   = true
 }
+
+output "redis_url" {
+  description = "API connection string for the Upstash Redis database"
+  value       = local.redis_url
+  sensitive   = true
+}
