@@ -71,3 +71,20 @@ variable "otel_exporter_otlp_headers" {
   default     = ""
   sensitive   = true
 }
+
+variable "vercel_project_name" {
+  description = "Vercel project name, which also names the site: <name>.vercel.app"
+  type        = string
+  default     = "applyfit-app"
+}
+
+variable "auth_github_id" {
+  description = "Client ID of the GitHub OAuth app for production sign-in"
+  type        = string
+}
+
+variable "auth_github_secret" {
+  description = "Client secret of the GitHub OAuth app"
+  type        = string
+  sensitive   = true
+}

@@ -26,6 +26,7 @@ locals {
     DATABASE_URL   = local.database_url
     REDIS_URL      = local.redis_url
     AUTH_SECRET    = var.auth_secret
+    CORS_ORIGINS   = local.web_url
     LLM_PROVIDER   = "gemini"
     GEMINI_API_KEY = var.gemini_api_key
     # Keep a fifth of traces, to stay under Grafana Cloud's free caps.
