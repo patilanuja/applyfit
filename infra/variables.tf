@@ -38,3 +38,36 @@ variable "vercel_api_token" {
   type        = string
   sensitive   = true
 }
+
+variable "github_repo" {
+  description = "GitHub repository, as owner/name"
+  type        = string
+  default     = "patilanuja/applyfit"
+}
+
+# App secrets
+
+variable "auth_secret" {
+  description = "Shared by the web app and the API to sign API tokens; at least 32 characters"
+  type        = string
+  sensitive   = true
+}
+
+variable "gemini_api_key" {
+  description = "Gemini API key for fit analysis and embeddings"
+  type        = string
+  sensitive   = true
+}
+
+variable "otel_exporter_otlp_endpoint" {
+  description = "Grafana Cloud OTLP endpoint; empty sends no telemetry"
+  type        = string
+  default     = ""
+}
+
+variable "otel_exporter_otlp_headers" {
+  description = "Grafana Cloud OTLP auth header, as Authorization=Basic%20..."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

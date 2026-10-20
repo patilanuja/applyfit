@@ -9,3 +9,8 @@ output "redis_url" {
   value       = local.redis_url
   sensitive   = true
 }
+
+output "api_url" {
+  description = "Public URL of the API"
+  value       = render_web_service.api.url
+}
