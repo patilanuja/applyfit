@@ -50,3 +50,60 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to Render
+    needs: image
+    # Also after a skipped build, when a tag to roll back to was given.
+    if: ${{ !cancelled() && needs.image.result != 'failure' }}
+    runs-on: ubuntu-latest
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      TAG: ${{ inputs.tag || github.sha }}
+    steps:
+      - name: Deploy the image and wait until it's live
+        run: |
+          api=https://api.render.com/v1
+          get() { curl -fsS -H "Authorization: Bearer $RENDER_API_KEY" "$api$1"; }
+
+          # Terraform creates the service; look it up by name.
+          service=$(get "/services?name=applyfit-api&limit=1")
+          id=$(jq -r '.[0].service.id // empty' <<<"$service")
+          url=$(jq -r '.[0].service.serviceDetails.url // empty' <<<"$service")
+          if [ -z "$id" ]; then
+            echo "::error::No Render service named applyfit-api. Run the Terraform workflow first."
+            exit 1
+          fi
+
+          deploy=$(curl -fsS -X POST -H "Authorization: Bearer $RENDER_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d "{\"imageUrl\": \"$IMAGE:$TAG\"}" "$api/services/$id/deploys")
+          deploy_id=$(jq -r '.id // empty' <<<"$deploy")
+          # A deploy queued behind another comes back without a body.
+          if [ -z "$deploy_id" ]; then
+            deploy_id=$(get "/services/$id/deploys?limit=1" | jq -r '.[0].deploy.id')
+          fi
+          echo "Deploying $IMAGE:$TAG as $deploy_id"
+
+          # Pulling the image and starting it takes a few minutes on the free plan.
+          for _ in $(seq 60); do
+            status=$(get "/services/$id/deploys/$deploy_id" | jq -r .status)
+            echo "$status"
+            case "$status" in
+              live) break ;;
+              build_failed | update_failed | pre_deploy_failed | canceled | deactivated)
+                echo "::error::Deploy $deploy_id ended as $status"
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          if [ "$status" != live ]; then
+            echo "::error::Deploy $deploy_id wasn't live after 10 minutes"
+            exit 1
+          fi
+
+          # The new instance answers health checks before Render routes to it;
+          # this checks the public URL, for up to 3 minutes.
+          curl -fsS --retry 18 --retry-delay 10 --retry-all-errors --max-time 30 "$url/health"
+          echo "Live: $url ($IMAGE:$TAG)" >> "$GITHUB_STEP_SUMMARY"
