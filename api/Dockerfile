@@ -24,4 +24,6 @@ COPY alembic ./alembic
 COPY app ./app
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Migrate, then serve. Render has no pre-deploy step on the free plan, and it
+# sets PORT. A failed migration stops the container, so the old one stays live.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
