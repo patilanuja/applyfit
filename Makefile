@@ -1,4 +1,4 @@
-.PHONY: dev down migrate test lint api-client eval
+.PHONY: dev down migrate seed test lint api-client eval
 
 # Start Postgres, Redis, Ollama and the API in Docker, then the web app on the host.
 dev: .env
@@ -14,6 +14,10 @@ down:
 # Apply database migrations inside the running api container.
 migrate:
 	docker compose exec api alembic upgrade head
+
+# Fill the shared guest account with demo data, replacing whatever it holds.
+seed:
+	docker compose exec api python -m app.services.guest_seed
 
 test:
 	cd api && uv run pytest

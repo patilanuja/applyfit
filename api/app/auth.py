@@ -61,7 +61,7 @@ def mint_guest_token(settings: Settings) -> str:
     return jwt.encode(payload, settings.auth_secret.get_secret_value(), ALGORITHM)
 
 
-async def _get_or_create_guest(session: AsyncSession) -> User:
+async def get_or_create_guest(session: AsyncSession) -> User:
     guest = await session.scalar(select(User).where(User.is_guest))
     if guest is None:
         # A unique index allows one guest; ON CONFLICT covers a concurrent insert.
@@ -110,7 +110,7 @@ async def get_current_user(
         raise _unauthorized("Not authenticated")
     claims = decode_token(credentials.credentials, request.app.state.settings)
     if claims["sub"] == GUEST_SUBJECT:
-        return await _get_or_create_guest(session)
+        return await get_or_create_guest(session)
     match = GITHUB_SUBJECT.fullmatch(claims["sub"])
     if match is None:
         raise _unauthorized("Unknown token subject")
