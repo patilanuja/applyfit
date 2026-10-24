@@ -1,0 +1,26 @@
+name: Guest reset
+
+# Re-seeds the shared guest account every morning, so each visitor finds the demo
+# data intact. The request also wakes the API on Render's free plan.
+on:
+  schedule:
+    # 11:00 UTC, early morning in the US.
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  reset:
+    name: Reset guest data
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the reset endpoint
+        env:
+          API_URL: ${{ vars.API_URL }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        # A sleeping API takes about a minute to wake, so wait and retry.
+        run: >-
+          curl -fsS --retry 5 --retry-delay 30 --retry-all-errors --max-time 120
+          -X POST -H "Authorization: Bearer $ADMIN_TOKEN"
+          "$API_URL/api/v1/admin/reset-guest"

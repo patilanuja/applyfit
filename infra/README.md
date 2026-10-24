@@ -34,7 +34,8 @@ Then add these to the repository under Settings → Secrets and variables → Ac
 | `VERCEL_API_TOKEN` | `RENDER_OWNER_ID` |
 | `AUTH_SECRET` (`openssl rand -base64 32`) | `AUTH_GITHUB_ID` |
 | `AUTH_GITHUB_SECRET` | `OTEL_EXPORTER_OTLP_ENDPOINT` (optional) |
-| `GEMINI_API_KEY` | |
+| `GEMINI_API_KEY` | `API_URL`, the `api_url` output, after the first apply |
+| `ADMIN_TOKEN` (`openssl rand -base64 32`) | |
 | `OTEL_EXPORTER_OTLP_HEADERS` (optional) | |
 
 To run it from your machine instead, export the same values as `TF_VAR_*` (see `variables.tf`) along with `TF_CLOUD_ORGANIZATION`, `TF_WORKSPACE` and `TF_TOKEN_app_terraform_io`, then run `terraform init` and `terraform plan`.

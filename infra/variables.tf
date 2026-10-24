@@ -53,6 +53,12 @@ variable "auth_secret" {
   sensitive   = true
 }
 
+variable "admin_token" {
+  description = "Bearer token for the API's admin routes, used by the nightly guest reset"
+  type        = string
+  sensitive   = true
+}
+
 variable "gemini_api_key" {
   description = "Gemini API key for fit analysis and embeddings"
   type        = string

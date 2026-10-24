@@ -26,6 +26,7 @@ locals {
     DATABASE_URL   = local.database_url
     REDIS_URL      = local.redis_url
     AUTH_SECRET    = var.auth_secret
+    ADMIN_TOKEN    = var.admin_token
     CORS_ORIGINS   = local.web_url
     LLM_PROVIDER   = "gemini"
     GEMINI_API_KEY = var.gemini_api_key
