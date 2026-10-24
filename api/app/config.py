@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     # Shared with the web app, which signs API tokens with it (HS256).
     auth_secret: SecretStr = SecretStr("")
+    # Bearer token for /api/v1/admin routes, used by the nightly guest reset.
+    # Empty turns those routes off.
+    admin_token: SecretStr = SecretStr("")
 
     # LLM backend: ollama locally; model names change often, so they're settings.
     llm_provider: Literal["ollama", "gemini", "groq"] = "ollama"
