@@ -100,3 +100,37 @@ export function readApplicationForm(formData: FormData) {
   };
   return { values, errors, body };
 }
+
+/** Today's date where the browser is, as the API writes dates: "2026-10-24". */
+export function localToday(now = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+/**
+ * Applications whose follow-up date is today or past, oldest first. A rejected
+ * application needs no follow-up, so it's left out.
+ */
+export function dueFollowUps(
+  applications: Application[],
+  today: string,
+): Application[] {
+  return applications
+    .filter(
+      (a) =>
+        a.follow_up_on && a.follow_up_on <= today && a.status !== "rejected",
+    )
+    .sort((a, b) => a.follow_up_on!.localeCompare(b.follow_up_on!));
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** "Today", "1 day late" or "3 days late". */
+export function lateness(date: string, today: string): string {
+  const days = Math.round((Date.parse(today) - Date.parse(date)) / DAY_MS);
+  if (days <= 0) {
+    return "Today";
+  }
+  return days === 1 ? "1 day late" : `${days} days late`;
+}

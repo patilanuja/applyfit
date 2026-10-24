@@ -3,8 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./api/client";
 import {
   type Application,
+  dueFollowUps,
   formatDate,
+  lateness,
   listApplications,
+  localToday,
   readApplicationForm,
 } from "./applications";
 
@@ -162,5 +165,53 @@ describe("readApplicationForm", () => {
     );
 
     expect(errors).toEqual({});
+  });
+});
+
+describe("localToday", () => {
+  it("writes the local date with zero padding", () => {
+    expect(localToday(new Date(2026, 9, 4, 23, 59))).toBe("2026-10-04");
+    expect(localToday(new Date(2026, 0, 31, 0, 1))).toBe("2026-01-31");
+  });
+});
+
+describe("dueFollowUps", () => {
+  const due = (n: number, follow_up_on: string | null, status = "applied") =>
+    ({
+      ...application(n),
+      follow_up_on,
+      status,
+    }) as Application;
+
+  it("keeps follow-ups due today or earlier, oldest first", () => {
+    const applications = [
+      due(1, "2026-10-24"),
+      due(2, "2026-10-25"),
+      due(3, "2026-10-20"),
+      due(4, null),
+    ];
+    expect(dueFollowUps(applications, "2026-10-24").map((a) => a.id)).toEqual([
+      "id-3",
+      "id-1",
+    ]);
+  });
+
+  it("leaves out rejected applications", () => {
+    const applications = [
+      due(1, "2026-10-24", "rejected"),
+      due(2, "2026-10-24", "offer"),
+    ];
+    expect(dueFollowUps(applications, "2026-10-24").map((a) => a.id)).toEqual([
+      "id-2",
+    ]);
+  });
+});
+
+describe("lateness", () => {
+  it("counts the days since the follow-up date", () => {
+    expect(lateness("2026-10-24", "2026-10-24")).toBe("Today");
+    expect(lateness("2026-10-23", "2026-10-24")).toBe("1 day late");
+    // Across the end of daylight saving time.
+    expect(lateness("2026-10-30", "2026-11-03")).toBe("4 days late");
   });
 });

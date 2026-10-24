@@ -14,6 +14,7 @@ import { Plus } from "lucide-react";
 import { moveApplication } from "@/app/board/actions";
 import { ApplicationCard } from "@/components/application-card";
 import { ApplicationDialog } from "@/components/application-dialog";
+import { DueFollowUps } from "@/components/due-follow-ups";
 import { Button } from "@/components/ui/button";
 import {
   type Application,
@@ -137,6 +138,12 @@ export function ApplicationBoard({
           </Button>
         </div>
       </div>
+      {shown && (
+        <DueFollowUps
+          applications={shown}
+          openAction={(application) => setDialog({ open: true, application })}
+        />
+      )}
       <div className="flex flex-col gap-3">
         <p role="alert" className="text-destructive text-sm empty:hidden">
           {error}
