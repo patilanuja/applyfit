@@ -535,6 +535,43 @@
           }
         }
       }
+    },
+    "/api/v1/stats": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Stats",
+        "description": "Applications added per week, response rate and average fit score.",
+        "operationId": "stats_api_v1_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stats"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1157,6 +1194,67 @@
         ],
         "title": "ResumeOut"
       },
+      "Stats": {
+        "properties": {
+          "weekly": {
+            "items": {
+              "$ref": "#/components/schemas/WeekCount"
+            },
+            "type": "array",
+            "title": "Weekly",
+            "description": "Applications added per week: the last 8 weeks, oldest first"
+          },
+          "applied": {
+            "type": "integer",
+            "title": "Applied",
+            "description": "Applications that got past Saved"
+          },
+          "responded": {
+            "type": "integer",
+            "title": "Responded",
+            "description": "Applied applications that reached Interview, Offer or Rejected"
+          },
+          "response_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Rate",
+            "description": "responded / applied, from 0 to 1; null before any applied"
+          },
+          "analyzed": {
+            "type": "integer",
+            "title": "Analyzed",
+            "description": "Applications with a finished fit analysis"
+          },
+          "average_fit_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Fit Score",
+            "description": "Mean of each analyzed application's latest score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weekly",
+          "applied",
+          "responded",
+          "response_rate",
+          "analyzed",
+          "average_fit_score"
+        ],
+        "title": "Stats"
+      },
       "TokenOut": {
         "properties": {
           "token": {
@@ -1230,6 +1328,25 @@
           "created_at"
         ],
         "title": "UserOut"
+      },
+      "WeekCount": {
+        "properties": {
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week_start",
+          "count"
+        ],
+        "title": "WeekCount"
       }
     },
     "securitySchemes": {

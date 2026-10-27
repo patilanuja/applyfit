@@ -191,6 +191,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stats
+         * @description Applications added per week, response rate and average fit score.
+         */
+        get: operations["stats_api_v1_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -409,6 +429,39 @@ export interface components {
              */
             created_at: string;
         };
+        /** Stats */
+        Stats: {
+            /**
+             * Weekly
+             * @description Applications added per week: the last 8 weeks, oldest first
+             */
+            weekly: components["schemas"]["WeekCount"][];
+            /**
+             * Applied
+             * @description Applications that got past Saved
+             */
+            applied: number;
+            /**
+             * Responded
+             * @description Applied applications that reached Interview, Offer or Rejected
+             */
+            responded: number;
+            /**
+             * Response Rate
+             * @description responded / applied, from 0 to 1; null before any applied
+             */
+            response_rate: number | null;
+            /**
+             * Analyzed
+             * @description Applications with a finished fit analysis
+             */
+            analyzed: number;
+            /**
+             * Average Fit Score
+             * @description Mean of each analyzed application's latest score
+             */
+            average_fit_score: number | null;
+        };
         /** TokenOut */
         TokenOut: {
             /** Token */
@@ -434,6 +487,16 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** WeekCount */
+        WeekCount: {
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Count */
+            count: number;
         };
     };
     responses: never;
@@ -782,6 +845,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FitAnalysisOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    stats_api_v1_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stats"];
                 };
             };
             /** @description Error */
