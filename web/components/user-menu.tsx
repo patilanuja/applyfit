@@ -25,7 +25,7 @@ export async function UserMenu() {
         href="/board"
         className={buttonVariants({
           variant: "ghost",
-          className: "text-[15px]",
+          className: "text-[15px] max-sm:px-1.5",
         })}
       >
         Board
@@ -34,10 +34,19 @@ export async function UserMenu() {
         href="/resume"
         className={buttonVariants({
           variant: "ghost",
-          className: "text-[15px]",
+          className: "text-[15px] max-sm:px-1.5",
         })}
       >
         Resume
+      </Link>
+      <Link
+        href="/stats"
+        className={buttonVariants({
+          variant: "ghost",
+          className: "text-[15px] max-sm:px-1.5",
+        })}
+      >
+        Stats
       </Link>
       {user.image && (
         <Image
@@ -55,7 +64,7 @@ export async function UserMenu() {
         href="/signout"
         className={buttonVariants({
           variant: "ghost",
-          className: "text-[15px]",
+          className: "text-[15px] max-sm:px-1.5",
         })}
       >
         Sign out
