@@ -14,3 +14,6 @@ minimumReleaseAgeExclude:
   - "@next/swc-win32-x64-msvc@16.5.3"
   - eslint-config-next@16.5.3
   - next@16.5.3
+  - "@playwright/test@1.66.1"
+  - playwright-core@1.66.1
+  - playwright@1.66.1
