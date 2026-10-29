@@ -4,7 +4,11 @@
 
 A job application tracker that scores how well your resume fits a job description, using an LLM and embeddings.
 
-> **Status:** in development. Nothing is deployed yet.
+**Live demo: [applyfit-app.vercel.app](https://applyfit-app.vercel.app)**. Click **Try as guest** to explore a demo account without signing up. The API sleeps when idle on its free plan, so the first request can take about a minute.
+
+![A guest opens the board with its follow-ups, checks the resume, analyzes a job's fit and opens the stats](.github/assets/demo.gif)
+
+The demo above ran locally on llama3.2:3b; the live site uses Gemini.
 
 ## What it does
 
