@@ -61,6 +61,18 @@ The browser only talks to the Next.js app. Its server components and actions cal
 
 Terraform creates the four hosted services. On every push to `main`, GitHub Actions builds the API image, pushes it to GHCR and deploys it to Render, while Vercel builds the web app; pull requests get a Vercel preview that a Playwright smoke test opens. See [infra/README.md](infra/README.md).
 
+## Design decisions
+
+- **Free tiers, chosen for their limits.** Render's free plan has no background workers, so the analysis worker is an asyncio task in the API process. Upstash's free plan caps daily commands, so the worker blocks on `BLPOP` for 30 seconds at a time instead of polling. Render sleeps after 15 idle minutes, so error pages say the API may be waking up, and the nightly guest reset wakes it.
+- **Retrieval before scoring.** The model first lists the job's must-have and nice-to-have skills. Each one is embedded and matched against the resume's chunks in pgvector, and only those chunks go into the scoring prompt. Every matched skill quotes its evidence, so a score can be checked.
+- **Validated model output.** Replies are parsed into Pydantic models. An invalid reply gets one retry that shows the model its error, and then the analysis fails with a message instead of a guess. The job description sits between delimiters, and the prompt says to ignore instructions inside it.
+- **Polling, not WebSockets.** An analysis takes up to a minute or two, so the result page refreshes every 2 seconds. That's simpler to run on free hosting than a socket, and fast enough.
+- **One API for everything.** The browser never calls the API itself: Next.js calls it from the server with a 15-minute HS256 token it mints from the Auth.js session. The API checks the token and scopes every query to its user, and a test per resource checks that another user's data answers 404.
+- **Plain HTTP clients for the models.** Ollama, Gemini and Groq sit behind one small interface written with `httpx`, without an LLM framework. `LLM_PROVIDER` picks one, and model names are settings, because they change often.
+- **Cached results and daily limits.** A result is stored under a hash of the resume and job description, so analyzing the same pair again costs no model call. Other analyses count toward 10 a day per user, or 3 for the shared guest.
+- **Migrations at start-up.** Render's free plan has no pre-deploy step, so the container runs `alembic upgrade head` before it serves. If a migration fails, the new container never becomes healthy and the old one stays live.
+- **A shared guest account.** Visitors try the app without signing up. A protected endpoint re-seeds it every night, with dates relative to that day, so the board, follow-ups and stats always look current.
+
 ## Layout
 
 ```
