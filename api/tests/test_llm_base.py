@@ -1,3 +1,6 @@
+import asyncio
+
+import httpx2 as httpx
 import pytest
 from pydantic import BaseModel
 
@@ -7,6 +10,7 @@ from app.llm.base import (
     check_embeddings,
     json_schema,
     parse_output,
+    post_json,
 )
 from app.models.resume import EMBEDDING_DIM
 
@@ -67,3 +71,44 @@ def test_check_embeddings_refuses_a_wrong_count() -> None:
 def test_check_embeddings_refuses_a_wrong_size() -> None:
     with pytest.raises(LLMError, match="doesn't match the database"):
         check_embeddings([[0.1] * 1024], 1)
+
+
+def post_through(statuses: list[int]) -> tuple[list[int], object]:
+    """POST once to a server that answers with each status in turn."""
+    seen: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        status = statuses[len(seen)]
+        seen.append(status)
+        return httpx.Response(status, json={"ok": status})
+
+    async def post() -> object:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+            return await post_json(http, "Test", "https://llm.test/", {})
+
+    return seen, asyncio.run(post())
+
+
+@pytest.fixture
+def no_retry_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.llm.base.RETRY_DELAYS", (0.0, 0.0))
+
+
+@pytest.mark.usefixtures("no_retry_wait")
+def test_a_busy_provider_is_asked_again() -> None:
+    seen, reply = post_through([503, 429, 200])
+
+    assert seen == [503, 429, 200]
+    assert reply == {"ok": 200}
+
+
+@pytest.mark.usefixtures("no_retry_wait")
+def test_a_provider_busy_every_time_is_an_error() -> None:
+    with pytest.raises(LLMError, match="HTTP 503"):
+        post_through([503, 503, 503, 200])
+
+
+@pytest.mark.usefixtures("no_retry_wait")
+def test_a_refused_request_is_not_retried() -> None:
+    with pytest.raises(LLMError, match="HTTP 400"):
+        post_through([400, 200])

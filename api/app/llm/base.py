@@ -1,5 +1,6 @@
 """One interface for every LLM backend, so switching providers is a setting."""
 
+import asyncio
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -107,14 +108,26 @@ def check_embeddings(vectors: list[list[float]], count: int) -> list[list[float]
     return vectors
 
 
+# Overloaded, rate limited or down for a moment: worth asking again.
+TRANSIENT_STATUSES = frozenset({429, 500, 502, 503, 504})
+RETRY_DELAYS = (2.0, 5.0)
+
+
 async def post_json(
     http: httpx.AsyncClient, provider: str, url: str, body: dict[str, Any]
 ) -> Any:
-    """POST JSON and return the JSON reply, with any failure as an LLMError."""
-    try:
-        response = await http.post(url, json=body)
-    except httpx.HTTPError as exc:
-        raise LLMError(f"{provider} didn't respond: {exc!r}") from exc
+    """POST JSON and return the JSON reply, with any failure as an LLMError.
+
+    A provider that is briefly overloaded or rate limited gets a few more tries.
+    """
+    for delay in (*RETRY_DELAYS, None):
+        try:
+            response = await http.post(url, json=body)
+        except httpx.HTTPError as exc:
+            raise LLMError(f"{provider} didn't respond: {exc!r}") from exc
+        if response.status_code not in TRANSIENT_STATUSES or delay is None:
+            break
+        await asyncio.sleep(delay)
     if response.is_error:
         raise LLMError(
             f"{provider} returned HTTP {response.status_code}: {response.text[:500]}"
