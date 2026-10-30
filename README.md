@@ -1,6 +1,8 @@
 # ApplyFit
 
 [![CI](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml/badge.svg)](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml)
+[![Coverage](https://codecov.io/gh/patilanuja/applyfit/graph/badge.svg)](https://codecov.io/gh/patilanuja/applyfit)
+[![License: MIT](https://img.shields.io/github/license/patilanuja/applyfit)](LICENSE)
 
 A job application tracker that scores how well your resume fits a job description, using an LLM and embeddings.
 
