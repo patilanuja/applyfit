@@ -39,6 +39,11 @@ variable "vercel_api_token" {
   sensitive   = true
 }
 
+variable "vercel_team_id" {
+  description = "Vercel team the project belongs to, such as team_..."
+  type        = string
+}
+
 variable "github_repo" {
   description = "GitHub repository, as owner/name"
   type        = string

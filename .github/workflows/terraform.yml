@@ -44,6 +44,7 @@ jobs:
       TF_VAR_render_api_key: ${{ secrets.RENDER_API_KEY }}
       TF_VAR_render_owner_id: ${{ vars.RENDER_OWNER_ID }}
       TF_VAR_vercel_api_token: ${{ secrets.VERCEL_API_TOKEN }}
+      TF_VAR_vercel_team_id: ${{ vars.VERCEL_TEAM_ID }}
       TF_VAR_auth_secret: ${{ secrets.AUTH_SECRET }}
       TF_VAR_admin_token: ${{ secrets.ADMIN_TOKEN }}
       TF_VAR_auth_github_id: ${{ vars.AUTH_GITHUB_ID }}

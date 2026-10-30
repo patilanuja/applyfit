@@ -19,7 +19,7 @@ The `Terraform` workflow runs `fmt`, `validate` and `plan` on pull requests that
 2. **Neon**: create an API key. The organization ID is in the organization's settings.
 3. **Upstash**: create a management API key under Account → Management API.
 4. **Render**: create an API key under Account settings. The workspace ID (`usr-...` or `tea-...`) is in the workspace settings URL.
-5. **Vercel**: create an access token, and install the Vercel GitHub app on this repository.
+5. **Vercel**: create an access token, and install the Vercel GitHub app on this repository. The team ID (`team_...`) is in the team settings.
 6. **GitHub OAuth app** for production sign-in, with the callback URL `https://applyfit-app.vercel.app/api/auth/callback/github`.
 7. **Gemini**: create an API key in Google AI Studio.
 
@@ -32,7 +32,8 @@ Then add these to the repository under Settings → Secrets and variables → Ac
 | `UPSTASH_API_KEY` | `NEON_ORG_ID` |
 | `RENDER_API_KEY` | `UPSTASH_EMAIL` |
 | `VERCEL_API_TOKEN` | `RENDER_OWNER_ID` |
-| `AUTH_SECRET` (`openssl rand -base64 32`) | `AUTH_GITHUB_ID` |
+| `AUTH_SECRET` (`openssl rand -base64 32`) | `VERCEL_TEAM_ID` |
+| | `AUTH_GITHUB_ID` |
 | `AUTH_GITHUB_SECRET` | `OTEL_EXPORTER_OTLP_ENDPOINT` (optional) |
 | `GEMINI_API_KEY` | `API_URL`, the `api_url` output, after the first apply |
 | `ADMIN_TOKEN` (`openssl rand -base64 32`) | |
