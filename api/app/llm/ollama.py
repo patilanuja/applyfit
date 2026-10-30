@@ -33,9 +33,9 @@ class OllamaProvider(LLMProvider):
     ) -> None:
         self.chat_model = chat_model
         self.embed_model = embed_model
-        # A small model on a laptop CPU can take a minute to answer.
+        # A small model on a laptop CPU can take minutes to score a long resume.
         self._http = httpx.AsyncClient(
-            base_url=base_url, timeout=120, transport=transport
+            base_url=base_url, timeout=300, transport=transport
         )
 
     async def complete_json[T: BaseModel](
