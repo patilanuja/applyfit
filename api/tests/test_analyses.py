@@ -294,6 +294,70 @@ def test_a_failed_analysis_is_not_reused(
     assert _analyze_and_wait(worker_api, auth, application_id)["status"] == "done"
 
 
+def _fit(api: TestClient, auth: dict[str, str], application_id: str) -> Any:
+    items = api.get("/api/v1/applications", headers=auth).json()["items"]
+    return next(a["fit"] for a in items if a["id"] == application_id)
+
+
+def test_an_analyzed_application_has_its_fit(
+    worker_api: TestClient, auth: dict[str, str], llm: FakeLLM
+) -> None:
+    _upload_resume(worker_api, auth)
+    application_id = _application(worker_api, auth)
+    assert _fit(worker_api, auth, application_id) is None
+
+    llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)]
+    analysis = _analyze_and_wait(worker_api, auth, application_id)
+
+    assert _fit(worker_api, auth, application_id) == {
+        "analysis_id": analysis["id"],
+        "score": 72,
+    }
+
+
+def test_a_failed_analysis_is_no_fit(
+    worker_api: TestClient, auth: dict[str, str], llm: FakeLLM
+) -> None:
+    _upload_resume(worker_api, auth)
+    application_id = _application(worker_api, auth)
+    llm.down = True
+
+    assert _analyze_and_wait(worker_api, auth, application_id)["status"] == "failed"
+    assert _fit(worker_api, auth, application_id) is None
+
+
+def test_a_new_job_description_clears_the_fit(
+    worker_api: TestClient, auth: dict[str, str], llm: FakeLLM
+) -> None:
+    llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)]
+    _upload_resume(worker_api, auth)
+    application_id = _application(worker_api, auth)
+    _analyze_and_wait(worker_api, auth, application_id)
+
+    response = worker_api.patch(
+        f"/api/v1/applications/{application_id}",
+        json={"job_description": JOB_DESCRIPTION + " Go too."},
+        headers=auth,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["fit"] is None
+    assert _fit(worker_api, auth, application_id) is None
+
+
+def test_a_new_resume_clears_the_fit(
+    worker_api: TestClient, auth: dict[str, str], llm: FakeLLM
+) -> None:
+    llm.replies = [json.dumps(REQUIREMENTS), json.dumps(FIT)]
+    _upload_resume(worker_api, auth)
+    application_id = _application(worker_api, auth)
+    _analyze_and_wait(worker_api, auth, application_id)
+
+    _upload_resume(worker_api, auth)
+
+    assert _fit(worker_api, auth, application_id) is None
+
+
 def _set_count(redis_url: str, user_id: str, count: int) -> None:
     async def run() -> None:
         async with Redis.from_url(redis_url) as redis:
