@@ -7,13 +7,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentUser
 from app.db import get_session
-from app.models import Application, ApplicationStatus, StatusEvent, User
+from app.models import (
+    AnalysisStatus,
+    Application,
+    ApplicationStatus,
+    FitAnalysis,
+    Resume,
+    StatusEvent,
+    User,
+)
 from app.schemas.application import (
     ApplicationCreate,
+    ApplicationFit,
     ApplicationOut,
     ApplicationPage,
     ApplicationUpdate,
 )
+from app.services.fit import input_hash
 
 router = APIRouter(prefix="/applications", tags=["applications"])
 
@@ -40,6 +50,50 @@ async def _get_own(
     if application is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Application not found")
     return application
+
+
+async def _with_fit(
+    session: AsyncSession, user: User, applications: list[Application]
+) -> list[ApplicationOut]:
+    """Each application with its latest fit result that still applies.
+
+    A result applies while the job description and the active resume are the
+    ones it was made from, as analyzing again would only copy it.
+    """
+    resume_id = await session.scalar(
+        select(Resume.id).where(Resume.user_id == user.id, Resume.is_active)
+    )
+    keys = {
+        a.id: input_hash(resume_id, a.job_description)
+        for a in applications
+        if resume_id is not None and a.job_description
+    }
+    fits: dict[uuid.UUID, ApplicationFit] = {}
+    if keys:
+        rows = await session.execute(
+            select(
+                FitAnalysis.id,
+                FitAnalysis.application_id,
+                FitAnalysis.input_hash,
+                FitAnalysis.score,
+            )
+            .where(
+                FitAnalysis.application_id.in_(keys),
+                FitAnalysis.input_hash.in_(keys.values()),
+                FitAnalysis.status == AnalysisStatus.done,
+            )
+            .order_by(FitAnalysis.created_at)
+        )
+        # Oldest first, so the newest result for an application is kept.
+        for analysis_id, application_id, key, score in rows:
+            if key == keys[application_id] and score is not None:
+                fits[application_id] = ApplicationFit(
+                    analysis_id=analysis_id, score=score
+                )
+    return [
+        ApplicationOut.model_validate(a).model_copy(update={"fit": fits.get(a.id)})
+        for a in applications
+    ]
 
 
 @router.get("")
@@ -72,7 +126,7 @@ async def list_applications(
         .offset(offset)
     )
     return ApplicationPage(
-        items=[ApplicationOut.model_validate(a) for a in result],
+        items=await _with_fit(session, user, list(result)),
         total=total or 0,
         limit=limit,
         offset=offset,
@@ -93,13 +147,13 @@ async def create_application(
     return application
 
 
-@router.patch("/{application_id}", response_model=ApplicationOut)
+@router.patch("/{application_id}")
 async def update_application(
     application_id: uuid.UUID,
     body: ApplicationUpdate,
     user: CurrentUser,
     session: Session,
-) -> Application:
+) -> ApplicationOut:
     """Change only the fields sent; a new status is logged as a status event."""
     # Locked, so two status changes at once both see the status they change from.
     application = await _get_own(session, user, application_id, for_update=True)
@@ -116,7 +170,9 @@ async def update_application(
         setattr(application, field, value)
     await session.commit()
     await session.refresh(application)
-    return application
+    # A new job description makes the old result stale; the response says so.
+    [out] = await _with_fit(session, user, [application])
+    return out
 
 
 @router.delete("/{application_id}", status_code=status.HTTP_204_NO_CONTENT)

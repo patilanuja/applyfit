@@ -67,6 +67,13 @@ class ApplicationUpdate(BaseModel):
         return value
 
 
+class ApplicationFit(BaseModel):
+    """A finished analysis of the current job description and active resume."""
+
+    analysis_id: uuid.UUID
+    score: int
+
+
 class ApplicationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -80,6 +87,8 @@ class ApplicationOut(BaseModel):
     notes: str | None
     created_at: datetime
     updated_at: datetime
+    # The latest one; null until analyzed, and again once the inputs change.
+    fit: ApplicationFit | None = None
 
 
 class ApplicationPage(BaseModel):
