@@ -249,6 +249,19 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /**
+         * ApplicationFit
+         * @description A finished analysis of the current job description and active resume.
+         */
+        ApplicationFit: {
+            /**
+             * Analysis Id
+             * Format: uuid
+             */
+            analysis_id: string;
+            /** Score */
+            score: number;
+        };
         /** ApplicationOut */
         ApplicationOut: {
             /**
@@ -279,6 +292,7 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            fit?: components["schemas"]["ApplicationFit"] | null;
         };
         /** ApplicationPage */
         ApplicationPage: {

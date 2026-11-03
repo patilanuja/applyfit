@@ -1,10 +1,12 @@
 "use client";
 
+import { cn } from "cn";
+import Link from "next/link";
 import { startTransition, useActionState, useOptimistic } from "react";
 
 import { type SaveResult, saveApplication } from "@/app/board/actions";
 import { AnalyzeButton } from "@/components/analyze-button";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -174,7 +176,25 @@ function ApplicationForm({
       {application && (
         <div className="flex flex-col gap-2 border-t pt-4">
           <h3 className="text-sm font-medium">Fit analysis</h3>
-          {application.job_description ? (
+          {application.fit ? (
+            <>
+              <p className="text-muted-foreground text-sm">
+                Your resume was scored against the saved job description.
+              </p>
+              <Link
+                href={`/analyses/${application.fit.analysis_id}`}
+                // cn: buttonVariants alone keeps the base border-transparent.
+                className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
+              >
+                <span className="tabular-nums">
+                  Fit {application.fit.score}/100
+                </span>
+                <span className="text-muted-foreground font-normal">
+                  View details
+                </span>
+              </Link>
+            </>
+          ) : application.job_description ? (
             <>
               <p className="text-muted-foreground text-sm">
                 Scores your resume against the saved job description.

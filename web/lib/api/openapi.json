@@ -680,6 +680,26 @@
         ],
         "title": "ApplicationCreate"
       },
+      "ApplicationFit": {
+        "properties": {
+          "analysis_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Analysis Id"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "analysis_id",
+          "score"
+        ],
+        "title": "ApplicationFit",
+        "description": "A finished analysis of the current job description and active resume."
+      },
       "ApplicationOut": {
         "properties": {
           "id": {
@@ -752,6 +772,16 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationFit"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
