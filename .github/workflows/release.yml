@@ -1,0 +1,45 @@
+name: Release
+
+# Every push to main is a release. The version counts up one step per push, and
+# each part runs from 0 to 9: 1.0.9 is followed by 1.1.0, and 1.9.9 by 2.0.0.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+# One at a time, so two quick pushes don't both take the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # All history and tags, to find the last version and the commits since.
+          fetch-depth: 0
+      - name: Release the next version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git tag --points-at HEAD | grep -q '^v'; then
+            echo "This commit is already released."
+            exit 0
+          fi
+          last=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          if [ -z "$last" ]; then
+            next=v1.0.0
+            range=HEAD
+          else
+            IFS=. read -r major minor patch <<< "${last#v}"
+            n=$((major * 100 + minor * 10 + patch + 1))
+            next="v$((n / 100)).$((n / 10 % 10)).$((n % 10))"
+            range="$last..HEAD"
+          fi
+          git log --format='- %s (%h)' "$range" > notes.md
+          gh release create "$next" --target "$GITHUB_SHA" --title "$next" --notes-file notes.md
