@@ -118,6 +118,8 @@ Other targets: `make migrate`, `make test`, `make lint` and `make down`. With th
 
 Grafana has an ApplyFit API dashboard, loaded from `observability/dashboard.json`: API p95 latency, error rate, analyses per day and LLM call latency. The API's traces and logs are under Explore, and a log line links to its trace.
 
+In production the API sends the same traces, metrics and logs to Grafana Cloud, set by `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` (see [infra/README.md](infra/README.md)). To get the dashboard there, import `observability/dashboard.json` and pick the stack's Prometheus data source.
+
 ![The ApplyFit API dashboard in Grafana: API p95 latency, error rate, analyses per day and LLM call latency](.github/assets/grafana-dashboard.png)
 
 To run ruff, mypy and prettier on every commit, install the hooks once with `uvx pre-commit install`.
