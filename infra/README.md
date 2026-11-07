@@ -11,6 +11,8 @@ Terraform creates everything ApplyFit runs on, all on free plans:
 
 Connection strings flow from Neon and Upstash into Render's environment, and the API's URL into Vercel's, so none of them is copied by hand.
 
+The Render service is the exception after it's created. The Render provider can't update a service on the free plan ([render-oss/terraform-provider-render#80](https://github.com/render-oss/terraform-provider-render/issues/80)), so Terraform ignores later changes to its environment and image. Change an API setting in the Render dashboard (Environment, then Save and deploy) and in the matching GitHub secret or variable, so a new service gets the same value. The deploy workflow sets the image for each commit.
+
 The `Terraform` workflow runs `fmt`, `validate` and `plan` on pull requests that touch `infra/` and posts the plan as a comment. On `main` it applies.
 
 ## One-time setup

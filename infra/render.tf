@@ -18,6 +18,15 @@ resource "render_web_service" "api" {
     for name, value in local.api_env : name => { value = value }
     if !contains(local.api_env_unset, name)
   }
+
+  lifecycle {
+    # The Render provider can't update a free-plan service: every update sends a
+    # maintenance mode setting the API refuses for free plans (render-oss/
+    # terraform-provider-render#80). The settings above are applied when the
+    # service is created; later changes go through the Render dashboard. The
+    # image tag belongs to the deploy workflow, which deploys each commit's SHA.
+    ignore_changes = [env_vars, runtime_source]
+  }
 }
 
 locals {
