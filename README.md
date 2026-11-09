@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml/badge.svg)](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/patilanuja/applyfit/graph/badge.svg)](https://codecov.io/gh/patilanuja/applyfit)
+[![Release](https://img.shields.io/github/v/release/patilanuja/applyfit)](https://github.com/patilanuja/applyfit/releases)
 [![License: MIT](https://img.shields.io/github/license/patilanuja/applyfit)](LICENSE)
 
 A job application tracker that scores how well your resume fits a job description, using an LLM and embeddings.
@@ -12,9 +13,17 @@ A job application tracker that scores how well your resume fits a job descriptio
 
 The demo above ran locally on llama3.2:3b; the live site uses Gemini.
 
+| Link | |
+| --- | --- |
+| Live app | [applyfit-app.vercel.app](https://applyfit-app.vercel.app) |
+| API docs | [applyfit-api.onrender.com/docs](https://applyfit-api.onrender.com/docs) |
+| Releases | [GitHub releases](https://github.com/patilanuja/applyfit/releases), one per push to `main` |
+| CI and deploys | [GitHub Actions](https://github.com/patilanuja/applyfit/actions) |
+| Test coverage | API coverage table on each [CI run's summary](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml) |
+
 ## What it does
 
-- **Fit analysis:** paste a job description and get a 0–100 fit score, matched skills, missing skills and three tailored resume bullets.
+- **Fit analysis:** paste a job description and get a 0–100 fit score, matched skills, missing skills and three tailored resume bullets. The score then shows on the application's card.
 - **Application board:** track every application from Saved → Applied → Interview → Offer → Rejected.
 - **Follow-ups:** set a follow-up date and see what's due today.
 - **Stats:** applications per week, response rate and average fit score.
@@ -26,15 +35,15 @@ Everything runs on free tiers.
 
 | Layer | Choice |
 | --- | --- |
-| Frontend | Next.js, TypeScript, shadcn/ui on Vercel |
-| Backend API | FastAPI (Python 3.12) on Render |
-| Database | Postgres with pgvector on Neon |
-| Job queue | Redis on Upstash |
-| LLM and embeddings | Ollama locally; Gemini or Groq when hosted |
-| Auth | GitHub sign-in with Auth.js |
-| Observability | OpenTelemetry and Grafana Cloud |
-| Infrastructure | Terraform |
-| CI/CD | GitHub Actions |
+| Frontend | [Next.js](https://nextjs.org), TypeScript, [shadcn/ui](https://ui.shadcn.com) on [Vercel](https://vercel.com) |
+| Backend API | [FastAPI](https://fastapi.tiangolo.com) (Python 3.12) on [Render](https://render.com) |
+| Database | Postgres with [pgvector](https://github.com/pgvector/pgvector) on [Neon](https://neon.com) |
+| Job queue | Redis on [Upstash](https://upstash.com) |
+| LLM and embeddings | [Ollama](https://ollama.com) locally; [Gemini](https://ai.google.dev) or [Groq](https://groq.com) when hosted |
+| Auth | GitHub sign-in with [Auth.js](https://authjs.dev) |
+| Observability | [OpenTelemetry](https://opentelemetry.io) and [Grafana Cloud](https://grafana.com/products/cloud/) |
+| Infrastructure | [Terraform](https://www.terraform.io) |
+| CI/CD | [GitHub Actions](https://github.com/features/actions), images on GHCR |
 
 ## Architecture
 
