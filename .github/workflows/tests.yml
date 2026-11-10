@@ -2,11 +2,15 @@ name: Tests
 
 # Every test suite, each with a results report on the run page: pytest for the
 # API, Vitest for the web app's helpers, and Playwright for the whole app,
-# started here with its database, queue and demo data.
+# started here with its database, queue and demo data. Nightly, and when run by
+# hand, Playwright's read-only tests also check the live site.
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    # Half an hour after the nightly guest reset (guest-reset.yml).
+    - cron: "30 11 * * *"
   workflow_dispatch:
 
 permissions:
@@ -14,12 +18,14 @@ permissions:
 
 # Cancel a running check when a newer commit lands on the same branch or PR.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # The event too, so the nightly check never cancels a push's run.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   api:
     name: API tests (pytest)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -53,6 +59,7 @@ jobs:
 
   web:
     name: Web unit tests (Vitest)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -83,6 +90,7 @@ jobs:
 
   e2e:
     name: E2E tests (Playwright)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -187,3 +195,44 @@ jobs:
       - name: Server logs
         if: failure()
         run: tail -n 100 api.log web.log
+
+  live:
+    name: Live site (Playwright)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # The guest account is shared with visitors, so tests that add data stay out.
+      - name: Run the read-only tests against the live site
+        run: pnpm e2e:live
+        env:
+          BASE_URL: https://applyfit-app.vercel.app
+      - name: Report
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@v3.3.1
+        with:
+          name: Live site results
+          path: web/reports/e2e.xml
+          reporter: java-junit
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-live
+          path: web/playwright-report/
+          retention-days: 14
