@@ -6,3 +6,4 @@ lib/api/openapi.json
 lib/api/schema.d.ts
 test-results/
 playwright-report/
+reports/
