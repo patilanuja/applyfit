@@ -1,0 +1,189 @@
+name: Tests
+
+# Every test suite, each with a results report on the run page: pytest for the
+# API, Vitest for the web app's helpers, and Playwright for the whole app,
+# started here with its database, queue and demo data.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Cancel a running check when a newer commit lands on the same branch or PR.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API tests (pytest)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The report is published as a check run.
+      checks: write
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          working-directory: api
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      # Postgres and Redis come from testcontainers, started by the tests.
+      - name: Run pytest
+        run: uv run pytest --junitxml=reports/api.xml
+      - name: Report
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@v3.3.1
+        with:
+          name: pytest results
+          path: api/reports/api.xml
+          reporter: java-junit
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        # Files at 100% are left out.
+        run: uv run coverage report --format=markdown --skip-covered >> "$GITHUB_STEP_SUMMARY"
+
+  web:
+    name: Web unit tests (Vitest)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Run Vitest
+        run: pnpm test --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml
+      - name: Report
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@v3.3.1
+        with:
+          name: Vitest results
+          path: web/reports/unit.xml
+          reporter: java-junit
+
+  e2e:
+    name: E2E tests (Playwright)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: applyfit
+          POSTGRES_PASSWORD: applyfit
+          POSTGRES_DB: applyfit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U applyfit"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      # Embeds the demo resume. No analysis runs, so no chat model is pulled.
+      ollama:
+        image: ollama/ollama
+        ports:
+          - 11434:11434
+    env:
+      DATABASE_URL: postgresql+asyncpg://applyfit:applyfit@localhost:5432/applyfit
+      REDIS_URL: redis://localhost:6379/0
+      OLLAMA_BASE_URL: http://localhost:11434
+      # Built into the web app, which calls the API from its server.
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      AUTH_URL: http://localhost:3000
+      BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v7
+      - name: Generate a secret for this run
+        # Shared by the API and the web app, like AUTH_SECRET in .env.
+        run: echo "AUTH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          working-directory: api
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+        working-directory: api
+      - name: Migrate the database
+        run: uv run alembic upgrade head
+        working-directory: api
+      - name: Pull the embedding model
+        run: |
+          until curl -sf http://localhost:11434/api/tags > /dev/null; do sleep 1; done
+          curl -sf http://localhost:11434/api/pull -d '{"model": "nomic-embed-text", "stream": false}'
+      - name: Load the guest demo data
+        run: uv run python -m app.services.guest_seed
+        working-directory: api
+      - name: Start the API
+        working-directory: api
+        run: |
+          uv run uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8000/health
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - name: Build and start the web app
+        working-directory: web
+        run: |
+          pnpm build
+          pnpm start > ../web.log 2>&1 &
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3000
+      - run: pnpm exec playwright install --with-deps chromium
+        working-directory: web
+      - name: Run Playwright
+        run: pnpm e2e
+        working-directory: web
+
+      - name: Report
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@v3.3.1
+        with:
+          name: Playwright results
+          path: web/reports/e2e.xml
+          reporter: java-junit
+      # Screenshots, videos and traces of any failure are inside the report.
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: web/playwright-report/
+          retention-days: 14
+      - name: Server logs
+        if: failure()
+        run: tail -n 100 api.log web.log
