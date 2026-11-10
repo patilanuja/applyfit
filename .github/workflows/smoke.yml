@@ -31,8 +31,9 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Run the smoke test
-        run: pnpm e2e
+      # Previews use the live API and its shared guest, so tests that add data stay out.
+      - name: Run the read-only tests
+        run: pnpm e2e:live
         env:
           BASE_URL: ${{ github.event.deployment_status.environment_url }}
       - uses: actions/upload-artifact@v7.0.1
