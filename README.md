@@ -1,6 +1,7 @@
 # ApplyFit
 
 [![CI](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml/badge.svg)](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml)
+[![Tests](https://github.com/patilanuja/applyfit/actions/workflows/tests.yml/badge.svg)](https://github.com/patilanuja/applyfit/actions/workflows/tests.yml)
 [![Release](https://img.shields.io/github/v/release/patilanuja/applyfit)](https://github.com/patilanuja/applyfit/releases)
 [![License: MIT](https://img.shields.io/github/license/patilanuja/applyfit)](LICENSE)
 
@@ -18,7 +19,7 @@ The demo above ran locally on llama3.2:3b; the live site uses Gemini.
 | API docs | [applyfit-api.onrender.com/docs](https://applyfit-api.onrender.com/docs) |
 | Releases | [GitHub releases](https://github.com/patilanuja/applyfit/releases), one per push to `main` |
 | CI and deploys | [GitHub Actions](https://github.com/patilanuja/applyfit/actions) |
-| Test coverage | API coverage table on each [CI run's summary](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml) |
+| Test reports | [Tests workflow](https://github.com/patilanuja/applyfit/actions/workflows/tests.yml): pytest, Vitest and Playwright results, API coverage |
 
 ## What it does
 
@@ -87,14 +88,26 @@ Terraform creates the four hosted services. On every push to `main`, GitHub Acti
 - **Migrations at start-up.** Render's free plan has no pre-deploy step, so the container runs `alembic upgrade head` before it serves. If a migration fails, the new container never becomes healthy and the old one stays live.
 - **A shared guest account.** Visitors try the app without signing up. A protected endpoint re-seeds it every night, with dates relative to that day, so the board, follow-ups and stats always look current.
 
+## Testing
+
+The [Tests workflow](https://github.com/patilanuja/applyfit/actions/workflows/tests.yml) runs every suite on each push and pull request, and shows a results report for each on the run page.
+
+| Suite | Covers |
+| --- | --- |
+| pytest | The API: routes, the worker and fit pipeline, auth, rate limits and per-user access, against real Postgres and Redis in containers. Coverage goes on the run summary. |
+| Vitest | The web app's helpers: form parsing, dates, API tokens and stats. |
+| Playwright | The whole app, started in the pipeline with its database, queue and demo data: sign-in and sign-out, the board, adding and moving applications, fit scores, the resume and stats. The HTML report, with screenshots, video and traces of failures, is attached to each run. |
+
+The read-only Playwright tests also run against the live site every night and against each pull request's preview.
+
 ## Layout
 
 ```
-web/            Next.js frontend, Playwright smoke test in e2e/
+web/            Next.js frontend, Playwright tests in e2e/
 api/            FastAPI service, analysis worker, Alembic migrations
 infra/          Terraform for Neon, Upstash, Render and Vercel
 observability/  Grafana dashboard
-.github/        CI, deploy, Terraform, smoke test and guest reset workflows
+.github/        CI, tests, deploy, Terraform, preview and guest reset workflows
 ```
 
 ## Quick start
@@ -120,7 +133,7 @@ To sign in with GitHub locally, [create an OAuth app](https://github.com/setting
 
 `make seed` fills the shared guest account with demo data: a resume, nine applications at every stage, follow-ups and fit results. It replaces whatever the guest account holds, which is what the nightly reset does in production.
 
-Other targets: `make migrate`, `make test`, `make lint` and `make down`. With the app running, `pnpm --dir web e2e` runs the Playwright smoke test.
+Other targets: `make migrate`, `make test`, `make lint` and `make down`. With the app running, `pnpm --dir web e2e` runs the Playwright tests.
 
 `make eval` scores the ten hand-labelled resume and job pairs in `api/tests/eval` with the model `LLM_PROVIDER` names, and reports the mean absolute error against the labels. It makes real model calls and takes several minutes on the local model, so CI doesn't run it.
 
