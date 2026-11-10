@@ -1,7 +1,6 @@
 # ApplyFit
 
 [![CI](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml/badge.svg)](https://github.com/patilanuja/applyfit/actions/workflows/ci.yml)
-[![Coverage](https://codecov.io/gh/patilanuja/applyfit/graph/badge.svg)](https://codecov.io/gh/patilanuja/applyfit)
 [![Release](https://img.shields.io/github/v/release/patilanuja/applyfit)](https://github.com/patilanuja/applyfit/releases)
 [![License: MIT](https://img.shields.io/github/license/patilanuja/applyfit)](LICENSE)
 
