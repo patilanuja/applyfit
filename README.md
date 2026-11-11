@@ -74,7 +74,7 @@ flowchart LR
 
 The browser only talks to the Next.js app. Its server components and actions call the API with a short-lived token, so every database query, rate limit and model call goes through one service. Analyses run in a worker inside the API process: the API queues a job in Redis, the worker takes it, retrieves the closest resume chunks from pgvector, scores the fit with the model and saves the result, and the web page polls until it's done.
 
-Terraform creates the four hosted services. On every push to `main`, GitHub Actions builds the API image, pushes it to GHCR and deploys it to Render, while Vercel builds the web app; pull requests get a Vercel preview that a Playwright smoke test opens. See [infra/README.md](infra/README.md).
+Terraform creates the four hosted services. On every push to `main`, GitHub Actions builds the API image, pushes it to GHCR and deploys it to Render, while Vercel builds the web app. See [infra/README.md](infra/README.md).
 
 ## Design decisions
 
@@ -98,7 +98,7 @@ The [Tests workflow](https://github.com/patilanuja/applyfit/actions/workflows/te
 | Vitest | The web app's helpers: form parsing, dates, API tokens and stats. |
 | Playwright | The whole app, started in the pipeline with its database, queue and demo data: sign-in and sign-out, the board, adding and moving applications, fit scores, the resume and stats. The HTML report, with screenshots, video and traces of failures, is attached to each run. |
 
-The read-only Playwright tests also run against the live site every night and against each pull request's preview.
+The read-only Playwright tests also run against the live site every night.
 
 ## Layout
 
@@ -107,7 +107,7 @@ web/            Next.js frontend, Playwright tests in e2e/
 api/            FastAPI service, analysis worker, Alembic migrations
 infra/          Terraform for Neon, Upstash, Render and Vercel
 observability/  Grafana dashboard
-.github/        CI, tests, deploy, Terraform, preview and guest reset workflows
+.github/        CI, tests, deploy, release, Terraform and guest reset workflows
 ```
 
 ## Quick start
