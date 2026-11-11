@@ -130,8 +130,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Generate a secret for this run
-        # Shared by the API and the web app, like AUTH_SECRET in .env.
-        run: echo "AUTH_SECRET=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+        # Shared by the API and the web app, like AUTH_SECRET in .env. Masked, so
+        # the logs show *** wherever it appears.
+        run: |
+          secret=$(openssl rand -base64 32)
+          echo "::add-mask::$secret"
+          echo "AUTH_SECRET=$secret" >> "$GITHUB_ENV"
 
       - uses: astral-sh/setup-uv@v10.4.2
         with:
