@@ -117,6 +117,21 @@ def test_analyze_queues_an_analysis(
     }
 
 
+def test_analyzing_again_while_queued_returns_the_same_analysis(
+    api: TestClient, auth: dict[str, str], redis_url: str
+) -> None:
+    _upload_resume(api, auth)
+    application_id = _application(api, auth)
+    first = _analyze(api, auth, application_id).json()
+
+    again = _analyze(api, auth, application_id)
+
+    assert again.status_code == 202
+    assert again.json() == first
+    assert _queued(redis_url) == [first["analysis_id"]]
+    assert _count(redis_url, _user_id(api, auth)) == 1
+
+
 def test_analyze_needs_a_job_description(
     api: TestClient, auth: dict[str, str], redis_url: str
 ) -> None:
@@ -386,11 +401,10 @@ def test_the_eleventh_analysis_of_the_day_is_refused(
     api: TestClient, auth: dict[str, str], redis_url: str, database_url: str
 ) -> None:
     _upload_resume(api, auth)
-    application_id = _application(api, auth)
     for _ in range(10):
-        assert _analyze(api, auth, application_id).status_code == 202
+        assert _analyze(api, auth, _application(api, auth)).status_code == 202
 
-    response = _analyze(api, auth, application_id)
+    response = _analyze(api, auth, _application(api, auth))
 
     assert response.status_code == 429
     assert response.json() == {
@@ -409,11 +423,10 @@ def test_the_eleventh_analysis_of_the_day_is_refused(
 def test_the_guest_is_refused_after_three(api: TestClient) -> None:
     guest = bearer(api.post("/api/v1/auth/guest").json()["token"])
     _upload_resume(api, guest)
-    application_id = _application(api, guest)
     for _ in range(3):
-        assert _analyze(api, guest, application_id).status_code == 202
+        assert _analyze(api, guest, _application(api, guest)).status_code == 202
 
-    response = _analyze(api, guest, application_id)
+    response = _analyze(api, guest, _application(api, guest))
 
     assert response.status_code == 429
     assert "Sign in with GitHub for 10 a day." in response.json()["error"]["message"]

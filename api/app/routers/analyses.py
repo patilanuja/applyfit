@@ -89,6 +89,17 @@ async def analyze_application(
         response.status_code = status.HTTP_200_OK
         return AnalysisCreated(analysis_id=analysis.id, status=analysis.status)
 
+    # Asked again while it's still waiting or running: that analysis, not another.
+    pending = await session.scalar(
+        select(FitAnalysis).where(
+            FitAnalysis.application_id == application.id,
+            FitAnalysis.input_hash == key,
+            FitAnalysis.status.in_([AnalysisStatus.queued, AnalysisStatus.running]),
+        )
+    )
+    if pending is not None:
+        return AnalysisCreated(analysis_id=pending.id, status=pending.status)
+
     # Counted only now: a cached result costs no LLM call.
     redis: Redis = request.app.state.redis
     try:
