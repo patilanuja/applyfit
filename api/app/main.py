@@ -58,7 +58,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         worker = None
         if settings.run_worker:
             try:
-                if count := await fail_interrupted(app.state.sessionmaker):
+                if count := await fail_interrupted(
+                    app.state.sessionmaker, app.state.redis
+                ):
                     logger.warning("marked %d interrupted analyses failed", count)
             except Exception:
                 logger.warning(

@@ -9,6 +9,12 @@ async def enqueue(redis: Redis, job_id: str) -> None:
     await redis.rpush(QUEUE_KEY, job_id)
 
 
+async def queued(redis: Redis) -> list[str]:
+    """The ids of the jobs waiting, oldest first."""
+    items = await redis.lrange(QUEUE_KEY, 0, -1)
+    return [item.decode() if isinstance(item, bytes) else item for item in items]
+
+
 async def dequeue(redis: Redis, timeout: float) -> str | None:
     """Wait up to `timeout` seconds for the oldest job id; None if none came.
 

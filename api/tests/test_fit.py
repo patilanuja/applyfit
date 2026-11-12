@@ -2,6 +2,7 @@ import asyncio
 import json
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -9,12 +10,14 @@ from fastapi.testclient import TestClient
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
+from pydantic import BaseModel
+from redis.asyncio import Redis
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app.config import Settings
 from app.db import create_engine, create_sessionmaker
-from app.llm import LLMOutputError
+from app.llm import Completion, LLMOutputError
 from app.main import create_app
 from app.models import (
     AnalysisStatus,
@@ -24,6 +27,7 @@ from app.models import (
     ResumeChunk,
     User,
 )
+from app.queue import enqueue
 from app.services.fit import (
     Fit,
     Requirements,
@@ -210,6 +214,7 @@ async def _seed_analysis(
     job_description: str | None = JOB_DESCRIPTION,
     status: AnalysisStatus = AnalysisStatus.queued,
     input_hash: str | None = None,
+    created_at: datetime | None = None,
 ) -> uuid.UUID:
     """A queued analysis of an application against a resume of RESUME_CHUNKS."""
     user_id, application_id, analysis_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
@@ -234,6 +239,7 @@ async def _seed_analysis(
                 resume_id=resume_id,
                 status=status,
                 input_hash=input_hash,
+                created_at=created_at or datetime.now(UTC),
             )
         )
     await engine.dispose()
@@ -398,26 +404,69 @@ async def _status_and_error(
     return analysis.status, analysis.error
 
 
-def test_analyses_left_running_are_marked_failed(
-    db_settings: Settings, database_url: str
+def test_analyses_a_stopped_worker_left_behind_are_marked_failed(
+    db_settings: Settings, database_url: str, redis_url: str
 ) -> None:
+    old = datetime.now(UTC) - timedelta(minutes=5)
+
     async def run() -> tuple[int, list[tuple[AnalysisStatus, str | None]]]:
-        ids = [
-            await _seed_analysis(database_url, status=status)
-            for status in (AnalysisStatus.running, AnalysisStatus.queued)
-        ]
+        running = await _seed_analysis(database_url, status=AnalysisStatus.running)
+        lost = await _seed_analysis(database_url, created_at=old)
+        waiting = await _seed_analysis(database_url, created_at=old)
+        just_added = await _seed_analysis(database_url)
         engine = create_engine(database_url)
-        count = await fail_interrupted(create_sessionmaker(engine))
+        async with Redis.from_url(redis_url) as redis:
+            await redis.flushdb()
+            await enqueue(redis, str(waiting))
+            count = await fail_interrupted(create_sessionmaker(engine), redis)
         await engine.dispose()
+        ids = (running, lost, waiting, just_added)
         return count, [await _status_and_error(database_url, id_) for id_ in ids]
 
     count, rows = asyncio.run(run())
 
-    assert count == 1
+    assert count == 2
     assert rows == [
         (AnalysisStatus.failed, "The analysis was interrupted. Try again."),
+        (AnalysisStatus.failed, "The analysis was interrupted. Try again."),
+        (AnalysisStatus.queued, None),
         (AnalysisStatus.queued, None),
     ]
+
+
+def test_a_cancelled_analysis_is_marked_interrupted(
+    db_settings: Settings, database_url: str
+) -> None:
+    class Hangs(FakeLLM):
+        def __init__(self) -> None:
+            super().__init__()
+            self.called = asyncio.Event()
+
+        async def complete_json[T: BaseModel](
+            self, prompt: str, schema: type[T]
+        ) -> Completion[T]:
+            self.called.set()
+            await asyncio.Event().wait()
+            raise AssertionError("never answers")
+
+    async def run() -> tuple[AnalysisStatus, str | None]:
+        analysis_id = await _seed_analysis(database_url)
+        engine = create_engine(database_url)
+        llm = Hangs()
+        task = asyncio.create_task(
+            run_analysis(create_sessionmaker(engine), llm, analysis_id)
+        )
+        await llm.called.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await engine.dispose()
+        return await _status_and_error(database_url, analysis_id)
+
+    assert asyncio.run(run()) == (
+        AnalysisStatus.failed,
+        "The analysis was interrupted. Try again.",
+    )
 
 
 def test_the_app_fails_interrupted_analyses_when_its_worker_starts(

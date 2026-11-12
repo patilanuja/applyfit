@@ -1,20 +1,24 @@
 """Fit analysis: how well a resume matches a job, as a small RAG pipeline."""
 
+import asyncio
 import hashlib
 import logging
 import re
 import time
 import uuid
+from datetime import timedelta
 from typing import Any
 
 from opentelemetry import metrics, trace
 from opentelemetry.trace import StatusCode
 from pydantic import BaseModel, Field
-from sqlalchemy import update
+from redis.asyncio import Redis
+from sqlalchemy import and_, func, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.llm import Completion, LLMError, LLMOutputError, LLMProvider
 from app.models import AnalysisStatus, Application, FitAnalysis
+from app.queue import queued
 from app.services.retrieval import nearest_chunks
 
 logger = logging.getLogger(__name__)
@@ -298,6 +302,11 @@ async def run_analysis(
             "status": AnalysisStatus.failed,
             "error": "The model is unavailable. Try again later.",
         }
+    except asyncio.CancelledError:
+        # The app is shutting down. Say so now, or the analysis stays running.
+        failed = {"status": AnalysisStatus.failed, "error": INTERRUPTED}
+        await _save(sessionmaker, analysis_id, failed)
+        raise
     except Exception:
         logger.exception("analysis %s failed", analysis_id)
         values = {"status": AnalysisStatus.failed, "error": "Something went wrong."}
@@ -323,6 +332,14 @@ async def run_analysis(
         span.set_status(StatusCode.ERROR, values["error"])
     analyses_counter.add(1, {"status": status})
     latency_histogram.record(seconds, {"status": status})
+    await _save(sessionmaker, analysis_id, values)
+
+
+async def _save(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    analysis_id: uuid.UUID,
+    values: dict[str, Any],
+) -> None:
     async with sessionmaker() as session:
         await session.execute(
             update(FitAnalysis).where(FitAnalysis.id == analysis_id).values(values)
@@ -332,17 +349,33 @@ async def run_analysis(
 
 INTERRUPTED = "The analysis was interrupted. Try again."
 
+# A queued analysis younger than this may not have reached the queue yet.
+QUEUEING_GRACE = timedelta(minutes=1)
 
-async def fail_interrupted(sessionmaker: async_sessionmaker[AsyncSession]) -> int:
-    """Mark analyses left running by a stopped worker as failed; return how many.
 
-    The only worker runs inside this process, so when it starts, nothing else
-    is running an analysis.
+async def fail_interrupted(
+    sessionmaker: async_sessionmaker[AsyncSession], redis: Redis
+) -> int:
+    """Mark analyses a stopped worker left behind as failed; return how many.
+
+    That is every running analysis, and every queued one that is no longer in
+    the queue. The only worker runs inside this process, so when it starts,
+    nothing else is running an analysis.
     """
+    waiting = [uuid.UUID(job_id) for job_id in await queued(redis)]
     async with sessionmaker() as session:
         failed = await session.scalars(
             update(FitAnalysis)
-            .where(FitAnalysis.status == AnalysisStatus.running)
+            .where(
+                or_(
+                    FitAnalysis.status == AnalysisStatus.running,
+                    and_(
+                        FitAnalysis.status == AnalysisStatus.queued,
+                        FitAnalysis.id.not_in(waiting),
+                        FitAnalysis.created_at < func.now() - QUEUEING_GRACE,
+                    ),
+                )
+            )
             .values(status=AnalysisStatus.failed, error=INTERRUPTED)
             .returning(FitAnalysis.id)
         )
