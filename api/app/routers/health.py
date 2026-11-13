@@ -1,13 +1,12 @@
 import asyncio
 from collections.abc import Awaitable
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Request, Response, status
 from redis.asyncio import Redis
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import get_session
+from app.db import Session
 from app.schemas.health import CheckStatus, Health
 
 router = APIRouter(tags=["health"])
@@ -31,7 +30,7 @@ async def _check(probe: Awaitable[Any]) -> CheckStatus:
 async def health(
     request: Request,
     response: Response,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Session,
 ) -> Health:
     """Liveness check for Render and the keep-warm ping; 503 if a dependency is down."""
     redis: Redis = request.app.state.redis

@@ -1,16 +1,14 @@
 import logging
 import uuid
 from contextlib import suppress
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentUser
-from app.db import get_session
+from app.db import Session
 from app.models import AnalysisStatus, Application, FitAnalysis, Resume
 from app.queue import enqueue
 from app.rate_limit import refund_daily_analysis, use_daily_analysis
@@ -19,8 +17,6 @@ from app.schemas.analysis import AnalysisCreated, FitAnalysisOut
 from app.services.fit import input_hash
 
 router = APIRouter(tags=["analyses"])
-
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 logger = logging.getLogger(__name__)
 

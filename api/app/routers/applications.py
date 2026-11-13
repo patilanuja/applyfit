@@ -1,14 +1,14 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentUser
-from app.db import get_session
+from app.db import Session
 from app.errors import CodedHTTPException
 from app.llm import LLM
 from app.models import (
@@ -34,8 +34,6 @@ from app.services.fit import input_hash
 from app.services.job_import import JobImportError, import_job
 
 router = APIRouter(prefix="/applications", tags=["applications"])
-
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 async def _get_own(

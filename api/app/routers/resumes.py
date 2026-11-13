@@ -3,15 +3,13 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, HTTPException, Request, Response, UploadFile
 from fastapi import status as http
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentUser
-from app.db import get_session
+from app.db import Session
 from app.errors import http_error_response
 from app.llm import LLM, LLMError
 from app.models import Resume, ResumeChunk, User
@@ -29,8 +27,6 @@ TOO_LARGE = "The file must be 2 MB or smaller"
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/resumes", tags=["resumes"])
-
-Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 async def limit_upload_size(

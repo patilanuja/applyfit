@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.db import get_session
+from app.db import Session
 from app.models import User
 
 ALGORITHM = "HS256"
@@ -103,7 +103,7 @@ async def _upsert_github_user(
 async def get_current_user(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Session,
 ) -> User:
     """Verify the bearer token and return its user, creating it on first sign-in."""
     if credentials is None:
