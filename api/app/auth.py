@@ -26,7 +26,7 @@ GUEST_SUBJECT = "guest"
 bearer = HTTPBearer(auto_error=False)
 
 
-def _unauthorized(detail: str) -> HTTPException:
+def unauthorized(detail: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail=detail,
@@ -45,7 +45,7 @@ def decode_token(token: str, settings: Settings) -> dict[str, Any]:
             options={"require": ["sub", "exp", "iat", "aud", "iss"]},
         )
     except jwt.InvalidTokenError as exc:
-        raise _unauthorized("Invalid or expired token") from exc
+        raise unauthorized("Invalid or expired token") from exc
 
 
 def mint_guest_token(settings: Settings) -> str:
@@ -107,13 +107,13 @@ async def get_current_user(
 ) -> User:
     """Verify the bearer token and return its user, creating it on first sign-in."""
     if credentials is None:
-        raise _unauthorized("Not authenticated")
+        raise unauthorized("Not authenticated")
     claims = decode_token(credentials.credentials, request.app.state.settings)
     if claims["sub"] == GUEST_SUBJECT:
         return await get_or_create_guest(session)
     match = GITHUB_SUBJECT.fullmatch(claims["sub"])
     if match is None:
-        raise _unauthorized("Unknown token subject")
+        raise unauthorized("Unknown token subject")
     return await _upsert_github_user(session, int(match.group(1)), claims)
 
 

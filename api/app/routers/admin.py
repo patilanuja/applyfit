@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 
-from app.auth import bearer
+from app.auth import bearer, unauthorized
 from app.config import Settings
 from app.llm import LLM, LLMError
 from app.services.guest_seed import seed_guest
@@ -30,11 +30,7 @@ def require_admin(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
     given = credentials.credentials if credentials else ""
     if not secrets.compare_digest(given.encode(), expected.encode()):
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            "Invalid admin token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise unauthorized("Invalid admin token")
 
 
 @router.post(
