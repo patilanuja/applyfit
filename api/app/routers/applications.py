@@ -36,7 +36,7 @@ from app.services.job_import import JobImportError, import_job
 router = APIRouter(prefix="/applications", tags=["applications"])
 
 
-async def _get_own(
+async def get_own_application(
     session: AsyncSession,
     user: User,
     application_id: uuid.UUID,
@@ -187,7 +187,9 @@ async def update_application(
 ) -> ApplicationOut:
     """Change only the fields sent; a new status is logged as a status event."""
     # Locked, so two status changes at once both see the status they change from.
-    application = await _get_own(session, user, application_id, for_update=True)
+    application = await get_own_application(
+        session, user, application_id, for_update=True
+    )
     changes = body.model_dump(exclude_unset=True)
     if "status" in changes and changes["status"] != application.status:
         session.add(
@@ -210,6 +212,6 @@ async def update_application(
 async def delete_application(
     application_id: uuid.UUID, user: CurrentUser, session: Session
 ) -> None:
-    application = await _get_own(session, user, application_id)
+    application = await get_own_application(session, user, application_id)
     await session.delete(application)
     await session.commit()

@@ -12,7 +12,7 @@ from app.db import Session
 from app.models import AnalysisStatus, Application, FitAnalysis, Resume
 from app.queue import enqueue
 from app.rate_limit import refund_daily_analysis, use_daily_analysis
-from app.routers.applications import _get_own
+from app.routers.applications import get_own_application
 from app.schemas.analysis import AnalysisCreated, FitAnalysisOut
 from app.services.fit import input_hash
 
@@ -47,7 +47,7 @@ async def analyze_application(
     and the analysis is done at once, with no LLM call. Other analyses count
     toward a daily limit: 10 a day, or 3 for the guest account.
     """
-    application = await _get_own(session, user, application_id)
+    application = await get_own_application(session, user, application_id)
     if not application.job_description:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
