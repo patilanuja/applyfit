@@ -460,6 +460,7 @@ def test_an_analysis_that_cannot_be_queued_is_marked_failed(
     api: TestClient,
     auth: dict[str, str],
     database_url: str,
+    redis_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def enqueue(redis: Redis, job_id: str) -> None:
@@ -474,3 +475,5 @@ def test_an_analysis_that_cannot_be_queued_is_marked_failed(
     assert _statuses_and_errors(database_url) == [
         ("failed", "The job queue is unavailable. Try again later.")
     ]
+    # The analysis never ran, so it doesn't count toward today's limit.
+    assert _count(redis_url, _user_id(api, auth)) == 0

@@ -1,5 +1,6 @@
 import logging
 import uuid
+from contextlib import suppress
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -12,7 +13,7 @@ from app.auth import CurrentUser
 from app.db import get_session
 from app.models import AnalysisStatus, Application, FitAnalysis, Resume
 from app.queue import enqueue
-from app.rate_limit import use_daily_analysis
+from app.rate_limit import refund_daily_analysis, use_daily_analysis
 from app.routers.applications import _get_own
 from app.schemas.analysis import AnalysisCreated, FitAnalysisOut
 from app.services.fit import input_hash
@@ -124,6 +125,9 @@ async def analyze_application(
         analysis.status = AnalysisStatus.failed
         analysis.error = QUEUE_DOWN
         await session.commit()
+        # Redis is likely down for this too; then the count stays used.
+        with suppress(RedisError):
+            await refund_daily_analysis(redis, user)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, QUEUE_DOWN) from None
     return AnalysisCreated(analysis_id=analysis.id, status=analysis.status)
 
