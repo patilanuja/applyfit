@@ -4,8 +4,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
-from fastapi import APIRouter, HTTPException, Request, Response, UploadFile
-from fastapi import status as http
+from fastapi import APIRouter, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy import select, update
 
 from app.auth import CurrentUser
@@ -45,7 +44,7 @@ async def limit_upload_size(
         and length.isdigit()
         and int(length) > MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES
     ):
-        return http_error_response(http.HTTP_413_CONTENT_TOO_LARGE, TOO_LARGE)
+        return http_error_response(status.HTTP_413_CONTENT_TOO_LARGE, TOO_LARGE)
     return await call_next(request)
 
 
@@ -56,23 +55,23 @@ def _filename(name: str | None) -> str:
     return base[:255] or "resume.pdf"
 
 
-@router.post("", response_model=ResumeOut, status_code=http.HTTP_201_CREATED)
+@router.post("", response_model=ResumeOut, status_code=status.HTTP_201_CREATED)
 async def upload_resume(
     file: UploadFile, user: CurrentUser, session: Session, llm: LLM
 ) -> Resume:
     """Upload a PDF resume. Its text, chunked and embedded, becomes the active one."""
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(http.HTTP_413_CONTENT_TOO_LARGE, TOO_LARGE)
+        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, TOO_LARGE)
     if not data.startswith(PDF_SIGNATURE):
         raise HTTPException(
-            http.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "The file must be a PDF"
+            status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "The file must be a PDF"
         )
     try:
         # Parsing is CPU-bound; a thread keeps other requests moving meanwhile.
         text = await asyncio.to_thread(extract_text, data)
     except UnreadablePdf as exc:
-        raise HTTPException(http.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     chunks = chunk_text(text)
     try:
         # Before the lock below, so a slow model doesn't hold it.
@@ -80,7 +79,7 @@ async def upload_resume(
     except LLMError as exc:
         logger.warning("Embedding a resume failed: %s", exc)
         raise HTTPException(
-            http.HTTP_503_SERVICE_UNAVAILABLE,
+            status.HTTP_503_SERVICE_UNAVAILABLE,
             "Your resume couldn't be processed right now. Try again in a minute.",
         ) from exc
 
@@ -112,5 +111,5 @@ async def active_resume(user: CurrentUser, session: Session) -> Resume:
         select(Resume).where(Resume.user_id == user.id, Resume.is_active)
     )
     if resume is None:
-        raise HTTPException(http.HTTP_404_NOT_FOUND, "No resume uploaded yet")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No resume uploaded yet")
     return resume
