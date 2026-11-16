@@ -159,8 +159,8 @@ async def import_application(
 ) -> ImportedJob:
     """Read a job posting from its link, to fill a new application with.
 
-    Nothing is saved. Imports count toward a daily limit: 20 a day, or 10 for
-    the guest account.
+    Nothing is saved. Imports count toward a daily limit, which is lower for the
+    guest account.
     """
     redis: Redis = request.app.state.redis
     try:

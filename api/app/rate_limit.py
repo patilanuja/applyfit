@@ -45,8 +45,10 @@ async def _use(
     if count <= allowed:
         return
     midnight = datetime.combine(now.date() + timedelta(days=1), time(), UTC)
-    message = f"You've used all {allowed} of today's {what}. More are available "
-    message += "after midnight UTC."
+    message = (
+        f"You've used all {allowed} of today's {what}. "
+        "More are available after midnight UTC."
+    )
     if user.is_guest:
         message += f" Sign in with GitHub for {limit} a day."
     raise CodedHTTPException(

@@ -18,11 +18,12 @@ from app.services.chunking import chunk_text
 from app.services.resume_text import UnreadablePdf, extract_text
 
 UPLOAD_PATH = "/api/v1/resumes"
-MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+MAX_UPLOAD_MB = 2
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 # The multipart body adds a boundary and part headers around the file.
 MULTIPART_OVERHEAD_BYTES = 64 * 1024
 PDF_SIGNATURE = b"%PDF-"
-TOO_LARGE = "The file must be 2 MB or smaller"
+TOO_LARGE = f"The file must be {MAX_UPLOAD_MB} MB or smaller"
 
 logger = logging.getLogger(__name__)
 

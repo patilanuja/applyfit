@@ -45,7 +45,7 @@ async def analyze_application(
     Poll GET /analyses/{analysis_id} for its status and result. If this resume
     was already analyzed against the same job description, the result is copied
     and the analysis is done at once, with no LLM call. Other analyses count
-    toward a daily limit: 10 a day, or 3 for the guest account.
+    toward a daily limit, which is lower for the guest account.
     """
     application = await get_own_application(session, user, application_id)
     if not application.job_description:

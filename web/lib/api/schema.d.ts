@@ -98,8 +98,8 @@ export interface paths {
          * Import Application
          * @description Read a job posting from its link, to fill a new application with.
          *
-         *     Nothing is saved. Imports count toward a daily limit: 20 a day, or 10 for
-         *     the guest account.
+         *     Nothing is saved. Imports count toward a daily limit, which is lower for the
+         *     guest account.
          */
         post: operations["import_application_api_v1_applications_import_post"];
         delete?: never;
@@ -185,7 +185,7 @@ export interface paths {
          *     Poll GET /analyses/{analysis_id} for its status and result. If this resume
          *     was already analyzed against the same job description, the result is copied
          *     and the analysis is done at once, with no LLM call. Other analyses count
-         *     toward a daily limit: 10 a day, or 3 for the guest account.
+         *     toward a daily limit, which is lower for the guest account.
          */
         post: operations["analyze_application_api_v1_applications__application_id__analyze_post"];
         delete?: never;

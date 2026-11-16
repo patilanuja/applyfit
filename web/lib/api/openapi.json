@@ -252,7 +252,7 @@
           "applications"
         ],
         "summary": "Import Application",
-        "description": "Read a job posting from its link, to fill a new application with.\n\nNothing is saved. Imports count toward a daily limit: 20 a day, or 10 for\nthe guest account.",
+        "description": "Read a job posting from its link, to fill a new application with.\n\nNothing is saved. Imports count toward a daily limit, which is lower for the\nguest account.",
         "operationId": "import_application_api_v1_applications_import_post",
         "requestBody": {
           "content": {
@@ -481,7 +481,7 @@
           "analyses"
         ],
         "summary": "Analyze Application",
-        "description": "Queue a fit analysis of the application against the active resume.\n\nPoll GET /analyses/{analysis_id} for its status and result. If this resume\nwas already analyzed against the same job description, the result is copied\nand the analysis is done at once, with no LLM call. Other analyses count\ntoward a daily limit: 10 a day, or 3 for the guest account.",
+        "description": "Queue a fit analysis of the application against the active resume.\n\nPoll GET /analyses/{analysis_id} for its status and result. If this resume\nwas already analyzed against the same job description, the result is copied\nand the analysis is done at once, with no LLM call. Other analyses count\ntoward a daily limit, which is lower for the guest account.",
         "operationId": "analyze_application_api_v1_applications__application_id__analyze_post",
         "security": [
           {
