@@ -74,11 +74,9 @@ async def use_daily_analysis(
     )
 
 
-async def refund_daily_analysis(
-    redis: Redis, user: User, now: datetime | None = None
-) -> None:
+async def refund_daily_analysis(redis: Redis, user: User) -> None:
     """Give back an analysis that was counted but never ran."""
-    await redis.decr(_key("rl", user, now or datetime.now(UTC)))
+    await redis.decr(_key("rl", user, datetime.now(UTC)))
 
 
 async def use_daily_import(
