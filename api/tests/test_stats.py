@@ -81,7 +81,9 @@ def test_stats_of_a_new_user(api: TestClient, make_token: MakeToken) -> None:
     assert response.status_code == 200
     body = response.json()
     assert [w["count"] for w in body["weekly"]] == [0] * 8
-    monday = date.today() - timedelta(days=date.today().weekday())
+    # The API's today is in UTC.
+    today = datetime.now(UTC).date()
+    monday = today - timedelta(days=today.weekday())
     assert body["weekly"][-1]["week_start"] == monday.isoformat()
     assert body["response_rate"] is None
     assert body["average_fit_score"] is None
