@@ -65,6 +65,16 @@ def test_older_applications_drop_out_of_the_weeks(
     assert stats.applied == 7
 
 
+def test_later_applications_are_left_out_of_the_weeks(
+    api: TestClient, database_url: str, llm: FakeLLM
+) -> None:
+    # The Sunday before NOW's week: the seeded application on Oct 19 is a day later.
+    stats = _guest_stats(database_url, llm, date(2026, 10, 18))
+
+    assert stats.weekly[-1].week_start == date(2026, 10, 12)
+    assert stats.weekly[-1].count == 2
+
+
 def test_stats_of_a_new_user(api: TestClient, make_token: MakeToken) -> None:
     response = api.get("/api/v1/stats", headers=bearer(make_token()))
 

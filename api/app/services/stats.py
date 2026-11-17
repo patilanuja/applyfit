@@ -30,9 +30,14 @@ async def user_stats(session: AsyncSession, user_id: uuid.UUID, today: date) -> 
     this_week = today - timedelta(days=today.weekday())
     weeks = [this_week - timedelta(weeks=n) for n in reversed(range(WEEKS))]
     since = datetime.combine(weeks[0], time(), UTC)
+    # Bounded at the end too: a later application, from a clock ahead of the
+    # API's, has no week to count it in.
+    until = datetime.combine(this_week + timedelta(weeks=1), time(), UTC)
     created = await session.scalars(
         select(Application.created_at).where(
-            Application.user_id == user_id, Application.created_at >= since
+            Application.user_id == user_id,
+            Application.created_at >= since,
+            Application.created_at < until,
         )
     )
     counts = dict.fromkeys(weeks, 0)
