@@ -120,7 +120,6 @@ def _no_real_llm(monkeypatch: pytest.MonkeyPatch, llm: FakeLLM) -> None:
 def settings() -> Settings:
     return Settings(
         environment="test",
-        cors_origins="http://testserver",
         auth_secret=TEST_AUTH_SECRET,
         run_worker=False,
     )

@@ -5,7 +5,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import APIRouter, FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
 
 from app.config import Settings, get_settings
@@ -79,15 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await engine.dispose()
 
     app = FastAPI(title="ApplyFit API", version="0.1.0", lifespan=lifespan)
-    # Added before CORS, so CORS wraps it and its errors carry CORS headers too.
     app.middleware("http")(resumes.limit_upload_size)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins.split(","),
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
     app.state.settings = settings
     instrument_app(app)
     add_error_handlers(app)

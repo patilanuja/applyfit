@@ -14,8 +14,6 @@ class Settings(BaseSettings):
     # Run the job worker in this process. Tests turn it off unless they need it,
     # so an app they build never takes jobs from a local Redis.
     run_worker: bool = True
-    # Comma-separated list of allowed origins
-    cors_origins: str = "http://localhost:3000"
     # Shared with the web app, which signs API tokens with it (HS256).
     auth_secret: SecretStr = SecretStr("")
     # Bearer token for /api/v1/admin routes, used by the nightly guest reset.
