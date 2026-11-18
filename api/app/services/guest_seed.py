@@ -22,12 +22,12 @@ from app.models import (
     ApplicationStatus,
     FitAnalysis,
     Resume,
-    ResumeChunk,
     StatusEvent,
     User,
 )
 from app.services.chunking import chunk_text
 from app.services.fit import input_hash
+from app.services.retrieval import add_resume
 
 RESUME_FILENAME = "jordan-lee-resume.pdf"
 RESUME = """\
@@ -345,14 +345,7 @@ async def seed_guest(
             raw_text=RESUME,
             created_at=now - timedelta(days=50),
         )
-        session.add(resume)
-        await session.flush()
-        session.add_all(
-            ResumeChunk(
-                resume_id=resume.id, chunk_index=i, content=content, embedding=vector
-            )
-            for i, (content, vector) in enumerate(zip(chunks, embeddings, strict=True))
-        )
+        await add_resume(session, resume, chunks, embeddings)
         for seed in APPLICATIONS:
             await _add_application(session, guest, resume, seed, now, today)
         await session.commit()

@@ -11,10 +11,11 @@ from app.auth import CurrentUser
 from app.db import Session
 from app.errors import http_error_response
 from app.llm import LLM, LLMError
-from app.models import Resume, ResumeChunk, User
+from app.models import Resume, User
 from app.schemas.resume import ResumeOut
 from app.services.chunking import chunk_text
 from app.services.resume_text import UnreadablePdf, extract_text
+from app.services.retrieval import add_resume
 
 UPLOAD_PATH = "/api/v1/resumes"
 MAX_UPLOAD_MB = 2
@@ -91,14 +92,7 @@ async def upload_resume(
         .values(is_active=False)
     )
     resume = Resume(user_id=user.id, filename=_filename(file.filename), raw_text=text)
-    session.add(resume)
-    await session.flush()
-    session.add_all(
-        ResumeChunk(
-            resume_id=resume.id, chunk_index=index, content=content, embedding=vector
-        )
-        for index, (content, vector) in enumerate(zip(chunks, embeddings, strict=True))
-    )
+    await add_resume(session, resume, chunks, embeddings)
     await session.commit()
     await session.refresh(resume)
     return resume

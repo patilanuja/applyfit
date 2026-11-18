@@ -1,11 +1,28 @@
-"""The parts of a resume closest to a piece of text, by cosine distance."""
+"""Resume chunks: stored with their embeddings, and searched by cosine distance."""
 
 import uuid
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import ResumeChunk
+from app.models import Resume, ResumeChunk
+
+
+async def add_resume(
+    session: AsyncSession,
+    resume: Resume,
+    chunks: list[str],
+    embeddings: list[list[float]],
+) -> None:
+    """Add the resume and its chunks, each with its embedding, to the session."""
+    session.add(resume)
+    await session.flush()
+    session.add_all(
+        ResumeChunk(
+            resume_id=resume.id, chunk_index=index, content=content, embedding=vector
+        )
+        for index, (content, vector) in enumerate(zip(chunks, embeddings, strict=True))
+    )
 
 
 async def nearest_chunks(

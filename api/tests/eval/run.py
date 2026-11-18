@@ -19,9 +19,10 @@ from testcontainers.community.postgres import PostgresContainer
 from app.config import get_settings
 from app.db import create_engine, create_sessionmaker
 from app.llm import LLMProvider, create_provider
-from app.models import Resume, ResumeChunk, User
+from app.models import Resume, User
 from app.services.chunking import chunk_text
 from app.services.fit import analyze
+from app.services.retrieval import add_resume
 from tests.eval.pairs import load_pairs
 
 API_DIR = Path(__file__).resolve().parents[2]
@@ -38,14 +39,7 @@ async def _add_resume(
         session.add(user)
         await session.flush()
         resume = Resume(user_id=user.id, filename="eval.txt", raw_text=text)
-        session.add(resume)
-        await session.flush()
-        session.add_all(
-            ResumeChunk(
-                resume_id=resume.id, chunk_index=i, content=content, embedding=vector
-            )
-            for i, (content, vector) in enumerate(zip(chunks, vectors, strict=True))
-        )
+        await add_resume(session, resume, chunks, vectors)
         await session.commit()
         return resume.id
 
