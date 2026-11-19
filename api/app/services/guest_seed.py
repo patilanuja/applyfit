@@ -6,8 +6,8 @@ companies are made up.
 """
 
 import asyncio
-from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -98,7 +98,6 @@ class SeedApplication:
     follow_up_in: int | None = None
     notes: str | None = None
     fit: SeedFit | None = None
-    job_url: str | None = field(default=None)
 
 
 S = ApplicationStatus
@@ -324,7 +323,6 @@ async def seed_guest(
 ) -> None:
     """Replace everything the guest account holds with fresh demo data."""
     now = now or datetime.now(UTC)
-    today = now.date()
     chunks = chunk_text(RESUME)
     # First, so a model that's down leaves the old data in place.
     embeddings = await llm.embed(chunks)
@@ -347,7 +345,7 @@ async def seed_guest(
         )
         await add_resume(session, resume, chunks, embeddings)
         for seed in APPLICATIONS:
-            await _add_application(session, guest, resume, seed, now, today)
+            await _add_application(session, guest, resume, seed, now)
         await session.commit()
 
 
@@ -357,18 +355,16 @@ async def _add_application(
     resume: Resume,
     seed: SeedApplication,
     now: datetime,
-    today: date,
 ) -> None:
     times = [(status, now - timedelta(days=days)) for status, days in seed.history]
     application = Application(
         user_id=guest.id,
         company=seed.company,
         role=seed.role,
-        job_url=seed.job_url,
         job_description=seed.job_description,
         status=times[-1][0],
         follow_up_on=(
-            today + timedelta(days=seed.follow_up_in)
+            now.date() + timedelta(days=seed.follow_up_in)
             if seed.follow_up_in is not None
             else None
         ),
