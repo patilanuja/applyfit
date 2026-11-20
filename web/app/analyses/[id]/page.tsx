@@ -11,7 +11,6 @@ import { FitResult } from "@/components/fit-result";
 import { RefreshWhile } from "@/components/refresh-while";
 import { type Analysis, getAnalysis, isPending, isStuck } from "@/lib/analyses";
 import { createApiClient } from "@/lib/api/client";
-import { listApplications } from "@/lib/applications";
 
 export const metadata: Metadata = { title: "Fit analysis · ApplyFit" };
 
@@ -73,9 +72,6 @@ async function FitAnalysis({
   if (!analysis) {
     notFound();
   }
-  const application = (await listApplications(api)).find(
-    (a) => a.id === analysis.application_id,
-  );
   const pending = isPending(analysis);
   const stuck = isStuck(analysis);
 
@@ -84,11 +80,9 @@ async function FitAnalysis({
       <RefreshWhile active={pending && !stuck} />
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-2xl font-[630] tracking-tight text-balance sm:text-3xl">
-          {application?.role ?? "Fit analysis"}
+          {analysis.role}
         </h1>
-        {application && (
-          <p className="text-muted-foreground">{application.company}</p>
-        )}
+        <p className="text-muted-foreground">{analysis.company}</p>
       </div>
       {pending ? (
         <Waiting analysis={analysis} stuck={stuck} />

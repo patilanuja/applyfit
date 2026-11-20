@@ -23,6 +23,8 @@ function api(status: number, body: unknown) {
 const analysis: Analysis = {
   id: "f1",
   application_id: "a1",
+  company: "Acme",
+  role: "Engineer",
   resume_id: "r1",
   status: "done",
   score: 72,
