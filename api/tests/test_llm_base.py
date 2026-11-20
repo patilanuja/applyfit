@@ -9,6 +9,7 @@ from app.llm.base import (
     LLMOutputError,
     check_embeddings,
     json_schema,
+    parse_completion,
     parse_output,
     post_json,
 )
@@ -44,6 +45,17 @@ def test_keeps_a_reply_that_does_not_match(reply: str) -> None:
         parse_output(reply, Verdict)
 
     assert caught.value.output == reply
+
+
+def test_an_invalid_reply_keeps_its_usage() -> None:
+    with pytest.raises(LLMOutputError) as caught:
+        parse_completion("not json", Verdict, "m", tokens_in=10, tokens_out=2)
+
+    assert (caught.value.model, caught.value.tokens_in, caught.value.tokens_out) == (
+        "m",
+        10,
+        2,
+    )
 
 
 def test_json_schema_inlines_references() -> None:

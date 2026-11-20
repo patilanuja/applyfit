@@ -7,7 +7,7 @@ from app.llm.base import (
     LLMProvider,
     Purpose,
     json_schema,
-    parse_output,
+    parse_completion,
     post_json,
 )
 
@@ -66,8 +66,9 @@ class GroqProvider(LLMProvider):
         if not isinstance(output, str):
             raise LLMError(f"Groq sent no message: {str(reply)[:500]}")
         usage = reply.get("usage", {})
-        return Completion(
-            value=parse_output(output, schema),
+        return parse_completion(
+            output,
+            schema,
             model=self.chat_model,
             tokens_in=usage.get("prompt_tokens", 0),
             tokens_out=usage.get("completion_tokens", 0),

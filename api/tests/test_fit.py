@@ -366,6 +366,25 @@ def test_a_second_invalid_reply_is_not_retried(llm: FakeLLM) -> None:
     assert len(llm.prompts) == 2
 
 
+def test_the_tokens_of_invalid_replies_are_counted(
+    llm: FakeLLM, read_metrics: Callable[[], Points]
+) -> None:
+    llm.replies = ["not json", "still not json"]
+    key = (
+        "llm.tokens",
+        frozenset(
+            {"direction": "out", "provider": "fake", "model": "fake-chat"}.items()
+        ),
+    )
+    before = read_metrics().get(key, 0)
+
+    with pytest.raises(LLMOutputError):
+        asyncio.run(complete_json_with_retry(llm, "Score it.", Fit))
+
+    # Two words and three.
+    assert read_metrics()[key] - before == 5
+
+
 def test_an_analysis_recovers_from_one_invalid_reply(
     db_settings: Settings, database_url: str, llm: FakeLLM
 ) -> None:

@@ -23,6 +23,10 @@ class LLMOutputError(LLMError):
         super().__init__(message)
         # Kept so a retry can show the model what it got wrong.
         self.output = output
+        # The reply's tokens were spent all the same; see parse_completion.
+        self.model = ""
+        self.tokens_in = 0
+        self.tokens_out = 0
 
 
 # Retrieval embeds the resume as documents and job requirements as queries;
@@ -93,6 +97,18 @@ def parse_output[T: BaseModel](output: str, schema: type[T]) -> T:
         raise LLMOutputError(
             f"The reply didn't match {schema.__name__}: {exc}", output
         ) from exc
+
+
+def parse_completion[T: BaseModel](
+    output: str, schema: type[T], model: str, tokens_in: int, tokens_out: int
+) -> Completion[T]:
+    """The reply as a Completion; an invalid one raises with its usage attached."""
+    try:
+        value = parse_output(output, schema)
+    except LLMOutputError as exc:
+        exc.model, exc.tokens_in, exc.tokens_out = model, tokens_in, tokens_out
+        raise
+    return Completion(value, model, tokens_in, tokens_out)
 
 
 def check_embeddings(vectors: list[list[float]], count: int) -> list[list[float]]:

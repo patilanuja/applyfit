@@ -11,7 +11,7 @@ from app.llm.base import (
     Purpose,
     check_embeddings,
     json_schema,
-    parse_output,
+    parse_completion,
     post_json,
 )
 from app.models.resume import EMBEDDING_DIM
@@ -72,8 +72,9 @@ class GeminiProvider(LLMProvider):
             raise LLMError(f"Gemini sent no text: {str(reply)[:500]}") from exc
         output = "".join(p.get("text", "") for p in parts if not p.get("thought"))
         usage = reply.get("usageMetadata", {})
-        return Completion(
-            value=parse_output(output, schema),
+        return parse_completion(
+            output,
+            schema,
             model=self.chat_model,
             tokens_in=usage.get("promptTokenCount", 0),
             # Thinking is billed as output, so it counts here too.

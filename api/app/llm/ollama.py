@@ -8,7 +8,7 @@ from app.llm.base import (
     Purpose,
     check_embeddings,
     json_schema,
-    parse_output,
+    parse_completion,
     post_json,
 )
 
@@ -58,8 +58,9 @@ class OllamaProvider(LLMProvider):
             output = reply["message"]["content"]
         except (KeyError, TypeError) as exc:
             raise LLMError(f"Ollama sent no message: {str(reply)[:500]}") from exc
-        return Completion(
-            value=parse_output(output, schema),
+        return parse_completion(
+            output,
+            schema,
             model=self.chat_model,
             tokens_in=reply.get("prompt_eval_count", 0),
             tokens_out=reply.get("eval_count", 0),

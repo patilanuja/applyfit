@@ -68,18 +68,40 @@ Reply again with corrected JSON only.
 """
 
 
+def _count_tokens(
+    llm: LLMProvider, model: str, tokens_in: int, tokens_out: int
+) -> None:
+    for direction, count in (("in", tokens_in), ("out", tokens_out)):
+        tokens_counter.add(
+            count, {"direction": direction, "provider": llm.name, "model": model}
+        )
+
+
+async def _complete_json[T: BaseModel](
+    llm: LLMProvider, prompt: str, schema: type[T]
+) -> Completion[T]:
+    """One LLM call, its tokens counted even when the reply is invalid."""
+    try:
+        completion = await llm.complete_json(prompt, schema)
+    except LLMOutputError as exc:
+        _count_tokens(llm, exc.model, exc.tokens_in, exc.tokens_out)
+        raise
+    _count_tokens(llm, completion.model, completion.tokens_in, completion.tokens_out)
+    return completion
+
+
 async def complete_json_with_retry[T: BaseModel](
     llm: LLMProvider, prompt: str, schema: type[T]
 ) -> Completion[T]:
     """Ask the LLM for JSON; if the reply is invalid, ask once more, saying why."""
     span = trace.get_current_span()
     try:
-        completion = await llm.complete_json(prompt, schema)
+        completion = await _complete_json(llm, prompt, schema)
     except LLMOutputError as exc:
         logger.info("invalid %s reply, retrying: %s", schema.__name__, exc)
         span.add_event("retry after invalid output", {"error": str(exc)[:500]})
         retry = RETRY_PROMPT.format(prompt=prompt, output=exc.output, error=exc)
-        completion = await llm.complete_json(retry, schema)
+        completion = await _complete_json(llm, retry, schema)
     span.set_attributes(
         {
             "llm.provider": llm.name,
@@ -88,14 +110,6 @@ async def complete_json_with_retry[T: BaseModel](
             "llm.tokens_out": completion.tokens_out,
         }
     )
-    for direction, count in (
-        ("in", completion.tokens_in),
-        ("out", completion.tokens_out),
-    ):
-        tokens_counter.add(
-            count,
-            {"direction": direction, "provider": llm.name, "model": completion.model},
-        )
     return completion
 
 
