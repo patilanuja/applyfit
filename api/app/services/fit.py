@@ -54,6 +54,11 @@ def start_counting_analyses() -> None:
 # Resume chunks retrieved for each requirement.
 CHUNKS_PER_REQUIREMENT = 3
 
+INTERRUPTED = "The analysis was interrupted. Try again."
+
+# A queued analysis younger than this may not have reached the queue yet.
+QUEUEING_GRACE = timedelta(minutes=1)
+
 
 RETRY_PROMPT = """\
 {prompt}
@@ -359,12 +364,6 @@ async def _save(
             update(FitAnalysis).where(FitAnalysis.id == analysis_id).values(values)
         )
         await session.commit()
-
-
-INTERRUPTED = "The analysis was interrupted. Try again."
-
-# A queued analysis younger than this may not have reached the queue yet.
-QUEUEING_GRACE = timedelta(minutes=1)
 
 
 async def fail_interrupted(
