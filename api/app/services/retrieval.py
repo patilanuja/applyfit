@@ -26,7 +26,7 @@ async def add_resume(
 
 
 async def nearest_chunks(
-    session: AsyncSession, resume_id: uuid.UUID, query: list[float], k: int = 3
+    session: AsyncSession, resume_id: uuid.UUID, query: list[float], k: int
 ) -> list[ResumeChunk]:
     """The resume's k chunks nearest the query embedding, nearest first."""
     # The HNSW index finds the nearest chunks of every resume, then the filter
