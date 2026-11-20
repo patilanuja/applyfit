@@ -395,6 +395,10 @@ export interface components {
              * Format: uuid
              */
             application_id: string;
+            /** Company */
+            company: string;
+            /** Role */
+            role: string;
             /**
              * Resume Id
              * Format: uuid

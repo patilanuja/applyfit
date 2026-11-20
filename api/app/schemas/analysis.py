@@ -19,6 +19,9 @@ class FitAnalysisOut(BaseModel):
 
     id: uuid.UUID
     application_id: uuid.UUID
+    # The application's, so a page showing the analysis needn't fetch it too.
+    company: str
+    role: str
     resume_id: uuid.UUID
     status: AnalysisStatus
     # Set once the analysis is done.

@@ -1070,6 +1070,14 @@
             "format": "uuid",
             "title": "Application Id"
           },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
           "resume_id": {
             "type": "string",
             "format": "uuid",
@@ -1174,6 +1182,8 @@
         "required": [
           "id",
           "application_id",
+          "company",
+          "role",
           "resume_id",
           "status",
           "score",

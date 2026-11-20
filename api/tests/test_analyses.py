@@ -104,6 +104,8 @@ def test_analyze_queues_an_analysis(
     assert analysis.json() | {"created_at": None} == {
         "id": queued["analysis_id"],
         "application_id": application_id,
+        "company": "Acme",
+        "role": "Engineer",
         "resume_id": resume_id,
         "status": "queued",
         "score": None,

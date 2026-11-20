@@ -128,16 +128,17 @@ async def analyze_application(
     return AnalysisCreated(analysis_id=analysis.id, status=analysis.status)
 
 
-@router.get("/analyses/{analysis_id}", response_model=FitAnalysisOut)
+@router.get("/analyses/{analysis_id}")
 async def get_analysis(
     analysis_id: uuid.UUID, user: CurrentUser, session: Session
-) -> FitAnalysis:
+) -> FitAnalysisOut:
     """An analysis's status, and its result once it's done."""
-    analysis = await session.scalar(
-        select(FitAnalysis)
+    result = await session.execute(
+        select(FitAnalysis.__table__, Application.company, Application.role)
         .join(Application)
         .where(FitAnalysis.id == analysis_id, Application.user_id == user.id)
     )
-    if analysis is None:
+    row = result.one_or_none()
+    if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Analysis not found")
-    return analysis
+    return FitAnalysisOut.model_validate(row)
