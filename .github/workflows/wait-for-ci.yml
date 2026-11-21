@@ -1,0 +1,38 @@
+name: Wait for CI
+
+# Called by Release and Deploy, so a commit ships only once CI and Tests have
+# passed on it. They all start on the same push, so this waits for the other two.
+on:
+  workflow_call:
+
+permissions:
+  actions: read
+
+jobs:
+  wait:
+    name: CI and Tests passed
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for both runs on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for workflow in ci.yml tests.yml; do
+            id=
+            # A run can take a moment to show up after the push.
+            for _ in $(seq 30); do
+              id=$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --event push \
+                --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+              [ -n "$id" ] && break
+              sleep 10
+            done
+            if [ -z "$id" ]; then
+              echo "::error::No $workflow run for $GITHUB_SHA"
+              exit 1
+            fi
+            if ! gh run watch "$id" --interval 30 --exit-status > /dev/null; then
+              echo "::error::$workflow didn't pass on $GITHUB_SHA"
+              exit 1
+            fi
+          done

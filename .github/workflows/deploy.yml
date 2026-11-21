@@ -24,8 +24,16 @@ env:
   IMAGE: ghcr.io/${{ github.repository }}-api
 
 jobs:
+  # Not for a rollback to an image that was built, so tested, before.
+  ci:
+    if: ${{ !inputs.tag }}
+    uses: ./.github/workflows/wait-for-ci.yml
+    permissions:
+      actions: read
+
   image:
     name: Build and push image
+    needs: ci
     if: ${{ !inputs.tag }}
     runs-on: ubuntu-latest
     permissions:
@@ -53,9 +61,9 @@ jobs:
 
   deploy:
     name: Deploy to Render
-    needs: image
+    needs: [ci, image]
     # Also after a skipped build, when a tag to roll back to was given.
-    if: ${{ !cancelled() && needs.image.result != 'failure' }}
+    if: ${{ !cancelled() && needs.ci.result != 'failure' && needs.image.result != 'failure' }}
     runs-on: ubuntu-latest
     env:
       RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}

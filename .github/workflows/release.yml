@@ -1,7 +1,8 @@
 name: Release
 
-# Every push to main is a release. The version counts up one step per push, and
-# each part runs from 0 to 9: 1.0.9 is followed by 1.1.0, and 1.9.9 by 2.0.0.
+# Every push to main that passes CI and Tests is a release. The version counts
+# up one step per push, and each part runs from 0 to 9: 1.0.9 is followed by
+# 1.1.0, and 1.9.9 by 2.0.0.
 on:
   push:
     branches: [main]
@@ -15,8 +16,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    uses: ./.github/workflows/wait-for-ci.yml
+    permissions:
+      actions: read
+
   release:
     name: Tag and publish
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
