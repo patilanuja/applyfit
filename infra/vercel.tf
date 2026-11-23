@@ -12,7 +12,7 @@ resource "vercel_project" "web" {
     production_branch = "main"
   }
 
-  # Previews are public, so the smoke test can open them.
+  # Previews are public, so reviewers can open them without a Vercel login.
   vercel_authentication = {
     deployment_type = "none"
   }

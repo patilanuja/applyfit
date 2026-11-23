@@ -32,7 +32,7 @@ async def health(
     response: Response,
     session: Session,
 ) -> Health:
-    """Liveness check for Render and the keep-warm ping; 503 if a dependency is down."""
+    """Liveness check for Render and the deploy workflow; 503 if anything is down."""
     redis: Redis = request.app.state.redis
     db_status = await _check(session.execute(text("SELECT 1")))
     redis_status = await _check(redis.ping())

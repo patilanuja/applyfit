@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Health
-         * @description Liveness check for Render and the keep-warm ping; 503 if a dependency is down.
+         * @description Liveness check for Render and the deploy workflow; 503 if anything is down.
          */
         get: operations["health_health_get"];
         put?: never;

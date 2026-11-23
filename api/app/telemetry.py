@@ -34,7 +34,7 @@ from opentelemetry.sdk.trace.sampling import ParentBased, TraceIdRatioBased
 from app.config import Settings
 
 SERVICE_NAME = "applyfit-api"
-# Render's health check and the keep-warm ping would drown out real traffic.
+# Render's health checks would drown out real traffic.
 UNTRACED_URLS = "/health$"
 
 # The default buckets stop at 10 s, but an LLM call can take up to two minutes.

@@ -11,7 +11,7 @@
           "health"
         ],
         "summary": "Health",
-        "description": "Liveness check for Render and the keep-warm ping; 503 if a dependency is down.",
+        "description": "Liveness check for Render and the deploy workflow; 503 if anything is down.",
         "operationId": "health_health_get",
         "responses": {
           "200": {
