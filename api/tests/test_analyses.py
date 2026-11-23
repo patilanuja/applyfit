@@ -10,13 +10,12 @@ from fastapi.testclient import TestClient
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import Settings
 from app.main import create_app
 from app.models import FitAnalysis
 from app.queue import QUEUE_KEY
-from tests.conftest import MakeToken, bearer
+from tests.conftest import MakeToken, bearer, open_engine
 from tests.fake_llm import FakeLLM
 from tests.pdf import make_pdf
 from tests.test_fit import FIT, JOB_DESCRIPTION, REQUIREMENTS
@@ -191,12 +190,9 @@ def test_analyze_requires_sign_in(api: TestClient) -> None:
 
 def _statuses_and_errors(database_url: str) -> list[tuple[str, str | None]]:
     async def run() -> list[tuple[str, str | None]]:
-        engine = create_async_engine(database_url)
-        async with engine.connect() as conn:
+        async with open_engine(database_url) as engine, engine.connect() as conn:
             rows = await conn.execute(select(FitAnalysis.status, FitAnalysis.error))
-            found = [(str(status), error) for status, error in rows]
-        await engine.dispose()
-        return found
+            return [(str(status), error) for status, error in rows]
 
     return asyncio.run(run())
 

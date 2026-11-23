@@ -13,18 +13,16 @@ from opentelemetry.trace import StatusCode
 from pydantic import BaseModel
 from redis.asyncio import Redis
 from sqlalchemy import insert
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.db import create_engine, create_sessionmaker
+from app.db import create_sessionmaker
 from app.llm import Completion, LLMOutputError
 from app.main import create_app
 from app.models import (
     AnalysisStatus,
     Application,
     FitAnalysis,
-    Resume,
-    ResumeChunk,
     User,
 )
 from app.queue import enqueue
@@ -39,8 +37,8 @@ from app.services.fit import (
     run_analysis,
     score_fit,
 )
-from tests.conftest import Points, histogram_bounds
-from tests.fake_llm import FakeLLM, embedding
+from tests.conftest import Points, histogram_bounds, open_engine, seed_resume
+from tests.fake_llm import FakeLLM
 
 JOB_DESCRIPTION = """\
 Senior Backend Engineer. You have 5+ years with Python and Postgres.
@@ -107,48 +105,13 @@ def test_extraction_rejects_a_reply_without_the_fields(llm: FakeLLM) -> None:
         asyncio.run(extract_requirements(llm, JOB_DESCRIPTION))
 
 
-async def _seed_resume(
-    database_url: str, chunks: list[str], user_id: uuid.UUID | None = None
-) -> uuid.UUID:
-    """A resume made of these chunks, embedded like the fake LLM does.
-
-    It belongs to the given user, or to a new one.
-    """
-    resume_id = uuid.uuid4()
-    engine = create_async_engine(database_url)
-    async with engine.begin() as conn:
-        if user_id is None:
-            user_id = uuid.uuid4()
-            await conn.execute(insert(User).values(id=user_id))
-        await conn.execute(
-            insert(Resume).values(
-                id=resume_id, user_id=user_id, filename="cv.pdf", raw_text=""
-            )
-        )
-        await conn.execute(
-            insert(ResumeChunk),
-            [
-                {
-                    "resume_id": resume_id,
-                    "chunk_index": index,
-                    "content": content,
-                    "embedding": embedding(content),
-                }
-                for index, content in enumerate(chunks)
-            ],
-        )
-    await engine.dispose()
-    return resume_id
-
-
 def _retrieve(database_url: str, llm: FakeLLM, requirements: list[str]) -> list[str]:
     async def run() -> list[str]:
-        resume_id = await _seed_resume(database_url, RESUME_CHUNKS)
-        engine = create_async_engine(database_url)
-        async with AsyncSession(engine) as session:
-            found = await retrieve_evidence(session, llm, resume_id, requirements)
-        await engine.dispose()
-        return found
+        async with open_engine(database_url) as engine:
+            async with engine.begin() as conn:
+                resume_id = await seed_resume(conn, RESUME_CHUNKS)
+            async with AsyncSession(engine) as session:
+                return await retrieve_evidence(session, llm, resume_id, requirements)
 
     return asyncio.run(run())
 
@@ -218,11 +181,9 @@ async def _seed_analysis(
 ) -> uuid.UUID:
     """A queued analysis of an application against a resume of RESUME_CHUNKS."""
     user_id, application_id, analysis_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
-    engine = create_async_engine(database_url)
-    async with engine.begin() as conn:
+    async with open_engine(database_url) as engine, engine.begin() as conn:
         await conn.execute(insert(User).values(id=user_id))
-    resume_id = await _seed_resume(database_url, RESUME_CHUNKS, user_id)
-    async with engine.begin() as conn:
+        resume_id = await seed_resume(conn, RESUME_CHUNKS, user_id)
         await conn.execute(
             insert(Application).values(
                 id=application_id,
@@ -242,7 +203,6 @@ async def _seed_analysis(
                 created_at=created_at or datetime.now(UTC),
             )
         )
-    await engine.dispose()
     return analysis_id
 
 
@@ -254,13 +214,11 @@ def _run_analysis(
     async def run() -> FitAnalysis:
         nonlocal analysis_id
         analysis_id = analysis_id or await _seed_analysis(database_url, **seed)
-        engine = create_engine(database_url)
-        sessionmaker = create_sessionmaker(engine)
-        await run_analysis(sessionmaker, llm, analysis_id)
-        async with sessionmaker() as session:
-            analysis = await session.get_one(FitAnalysis, analysis_id)
-        await engine.dispose()
-        return analysis
+        async with open_engine(database_url) as engine:
+            sessionmaker = create_sessionmaker(engine)
+            await run_analysis(sessionmaker, llm, analysis_id)
+            async with sessionmaker() as session:
+                return await session.get_one(FitAnalysis, analysis_id)
 
     return asyncio.run(run())
 
@@ -416,10 +374,11 @@ def test_an_analysis_keeps_the_hash_of_the_text_it_scored(
 async def _status_and_error(
     database_url: str, analysis_id: uuid.UUID
 ) -> tuple[AnalysisStatus, str | None]:
-    engine = create_engine(database_url)
-    async with create_sessionmaker(engine)() as session:
+    async with (
+        open_engine(database_url) as engine,
+        create_sessionmaker(engine)() as session,
+    ):
         analysis = await session.get_one(FitAnalysis, analysis_id)
-    await engine.dispose()
     return analysis.status, analysis.error
 
 
@@ -433,12 +392,13 @@ def test_analyses_a_stopped_worker_left_behind_are_marked_failed(
         lost = await _seed_analysis(database_url, created_at=old)
         waiting = await _seed_analysis(database_url, created_at=old)
         just_added = await _seed_analysis(database_url)
-        engine = create_engine(database_url)
-        async with Redis.from_url(redis_url) as redis:
+        async with (
+            open_engine(database_url) as engine,
+            Redis.from_url(redis_url) as redis,
+        ):
             await redis.flushdb()
             await enqueue(redis, str(waiting))
             count = await fail_interrupted(create_sessionmaker(engine), redis)
-        await engine.dispose()
         ids = (running, lost, waiting, just_added)
         return count, [await _status_and_error(database_url, id_) for id_ in ids]
 
@@ -470,16 +430,15 @@ def test_a_cancelled_analysis_is_marked_interrupted(
 
     async def run() -> tuple[AnalysisStatus, str | None]:
         analysis_id = await _seed_analysis(database_url)
-        engine = create_engine(database_url)
         llm = Hangs()
-        task = asyncio.create_task(
-            run_analysis(create_sessionmaker(engine), llm, analysis_id)
-        )
-        await llm.called.wait()
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
-        await engine.dispose()
+        async with open_engine(database_url) as engine:
+            task = asyncio.create_task(
+                run_analysis(create_sessionmaker(engine), llm, analysis_id)
+            )
+            await llm.called.wait()
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
         return await _status_and_error(database_url, analysis_id)
 
     assert asyncio.run(run()) == (

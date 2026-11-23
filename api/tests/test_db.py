@@ -3,13 +3,13 @@ import asyncio
 from sqlalchemy import select, text
 
 from app.config import Settings
-from app.db import create_engine, create_sessionmaker
+from app.db import create_sessionmaker
 from app.models import Base, User
+from tests.conftest import open_engine
 
 
 async def _table_names(database_url: str) -> set[str]:
-    engine = create_engine(database_url)
-    async with engine.connect() as conn:
+    async with open_engine(database_url) as engine, engine.connect() as conn:
         result = await conn.execute(
             text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         )
@@ -17,7 +17,6 @@ async def _table_names(database_url: str) -> set[str]:
         extension = await conn.scalar(
             text("SELECT extname FROM pg_extension WHERE extname = 'vector'")
         )
-    await engine.dispose()
     assert extension == "vector"
     return names
 
@@ -28,14 +27,13 @@ def test_migrations_create_every_table(database_url: str) -> None:
 
 
 async def _round_trip(database_url: str) -> User:
-    engine = create_engine(database_url)
-    sessionmaker = create_sessionmaker(engine)
-    async with sessionmaker() as session:
-        session.add(User(github_id=42, name="Ada"))
-        await session.commit()
-    async with sessionmaker() as session:
-        user = await session.scalar(select(User).where(User.github_id == 42))
-    await engine.dispose()
+    async with open_engine(database_url) as engine:
+        sessionmaker = create_sessionmaker(engine)
+        async with sessionmaker() as session:
+            session.add(User(github_id=42, name="Ada"))
+            await session.commit()
+        async with sessionmaker() as session:
+            user = await session.scalar(select(User).where(User.github_id == 42))
     assert user is not None
     return user
 

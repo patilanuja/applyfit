@@ -1,6 +1,8 @@
 import asyncio
 import time
-from collections.abc import Callable, Iterator
+import uuid
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import jwt
@@ -18,15 +20,16 @@ from opentelemetry.sdk.metrics.export import (
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy import insert, text
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.redis import RedisContainer
 
 from app.config import Settings
+from app.db import create_engine
 from app.main import create_app
-from app.models import Base
-from tests.fake_llm import FakeLLM
+from app.models import Base, Resume, ResumeChunk, User
+from tests.fake_llm import FakeLLM, embedding
 
 API_DIR = Path(__file__).resolve().parent.parent
 
@@ -150,12 +153,20 @@ def redis_url() -> Iterator[str]:
         yield f"redis://{host}:{port}/0"
 
 
+@asynccontextmanager
+async def open_engine(database_url: str) -> AsyncIterator[AsyncEngine]:
+    """An engine made like the app's, disposed of afterwards."""
+    engine = create_engine(database_url)
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
+
+
 async def _truncate_all(database_url: str) -> None:
-    engine = create_async_engine(database_url)
     tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
-    async with engine.begin() as conn:
+    async with open_engine(database_url) as engine, engine.begin() as conn:
         await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
-    await engine.dispose()
 
 
 @pytest.fixture
@@ -203,3 +214,34 @@ def make_token() -> MakeToken:
 
 def bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+async def seed_resume(
+    conn: AsyncConnection, chunks: list[str], user_id: uuid.UUID | None = None
+) -> uuid.UUID:
+    """A resume made of these chunks, embedded like the fake LLM does.
+
+    It belongs to the given user, or to a new one.
+    """
+    if user_id is None:
+        user_id = uuid.uuid4()
+        await conn.execute(insert(User).values(id=user_id))
+    resume_id = uuid.uuid4()
+    await conn.execute(
+        insert(Resume).values(
+            id=resume_id, user_id=user_id, filename="cv.pdf", raw_text=""
+        )
+    )
+    await conn.execute(
+        insert(ResumeChunk),
+        [
+            {
+                "resume_id": resume_id,
+                "chunk_index": index,
+                "content": content,
+                "embedding": embedding(content),
+            }
+            for index, content in enumerate(chunks)
+        ],
+    )
+    return resume_id

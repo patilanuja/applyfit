@@ -5,12 +5,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from app.db import create_engine, create_sessionmaker
+from app.db import create_sessionmaker
 from app.llm import LLMError
 from app.models import FitAnalysis, ResumeChunk, StatusEvent
 from app.services.chunking import chunk_text
 from app.services.guest_seed import APPLICATIONS, RESUME, seed_guest
-from tests.conftest import MakeToken, bearer
+from tests.conftest import MakeToken, bearer, open_engine
 from tests.fake_llm import FakeLLM
 
 NOW = datetime(2026, 10, 23, 15, 0, tzinfo=UTC)
@@ -18,21 +18,19 @@ NOW = datetime(2026, 10, 23, 15, 0, tzinfo=UTC)
 
 def _seed(database_url: str, llm: FakeLLM, now: datetime = NOW) -> None:
     async def run() -> None:
-        engine = create_engine(database_url)
-        try:
+        async with open_engine(database_url) as engine:
             await seed_guest(create_sessionmaker(engine), llm, now)
-        finally:
-            await engine.dispose()
 
     asyncio.run(run())
 
 
 def _count(database_url: str, model: type) -> int:
     async def run() -> int:
-        engine = create_engine(database_url)
-        async with create_sessionmaker(engine)() as session:
+        async with (
+            open_engine(database_url) as engine,
+            create_sessionmaker(engine)() as session,
+        ):
             count = await session.scalar(select(func.count()).select_from(model))
-        await engine.dispose()
         return count or 0
 
     return asyncio.run(run())

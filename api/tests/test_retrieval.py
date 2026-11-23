@@ -2,13 +2,12 @@ import asyncio
 import uuid
 
 from fastapi.testclient import TestClient
-from sqlalchemy import insert, text
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.config import Settings
-from app.models import Resume, ResumeChunk, User
 from app.services.retrieval import nearest_chunks
-from tests.conftest import MakeToken, bearer
+from tests.conftest import MakeToken, bearer, open_engine, seed_resume
 from tests.fake_llm import embedding
 from tests.pdf import make_pdf
 
@@ -18,28 +17,6 @@ RESUME_CHUNKS = [
     "Led a team of six engineers",
     "Wrote React and TypeScript front ends",
 ]
-
-
-async def _seed(conn: AsyncConnection, chunks: list[str]) -> uuid.UUID:
-    """A resume with these chunks, embedded the way the fake provider does."""
-    user_id, resume_id = uuid.uuid4(), uuid.uuid4()
-    await conn.execute(insert(User).values(id=user_id))
-    await conn.execute(
-        insert(Resume).values(id=resume_id, user_id=user_id, filename="r", raw_text="")
-    )
-    await conn.execute(
-        insert(ResumeChunk),
-        [
-            {
-                "resume_id": resume_id,
-                "chunk_index": index,
-                "content": content,
-                "embedding": embedding(content),
-            }
-            for index, content in enumerate(chunks)
-        ],
-    )
-    return resume_id
 
 
 async def _search(
@@ -52,12 +29,9 @@ async def _search(
 
 def test_nearest_chunks_come_first(db_settings: Settings, database_url: str) -> None:
     async def run() -> list[str]:
-        engine = create_async_engine(database_url)
-        async with engine.connect() as conn:
-            resume_id = await _seed(conn, RESUME_CHUNKS)
-            found = await _search(conn, resume_id, "Kubernetes and Terraform", k=2)
-        await engine.dispose()
-        return found
+        async with open_engine(database_url) as engine, engine.connect() as conn:
+            resume_id = await seed_resume(conn, RESUME_CHUNKS)
+            return await _search(conn, resume_id, "Kubernetes and Terraform", k=2)
 
     found = asyncio.run(run())
 
@@ -69,13 +43,10 @@ def test_only_the_given_resume_is_searched(
     db_settings: Settings, database_url: str
 ) -> None:
     async def run() -> list[str]:
-        engine = create_async_engine(database_url)
-        async with engine.connect() as conn:
-            resume_id = await _seed(conn, RESUME_CHUNKS)
-            await _seed(conn, ["Kubernetes and Terraform"])  # someone else's
-            found = await _search(conn, resume_id, "Kubernetes and Terraform", k=10)
-        await engine.dispose()
-        return found
+        async with open_engine(database_url) as engine, engine.connect() as conn:
+            resume_id = await seed_resume(conn, RESUME_CHUNKS)
+            await seed_resume(conn, ["Kubernetes and Terraform"])  # someone else's
+            return await _search(conn, resume_id, "Kubernetes and Terraform", k=10)
 
     assert sorted(asyncio.run(run())) == sorted(RESUME_CHUNKS)
 
@@ -86,11 +57,12 @@ def test_finds_the_resume_through_the_index_among_closer_chunks(
     """Through the HNSW index, other resumes' chunks can crowd out this one's."""
 
     async def run() -> list[str]:
-        engine = create_async_engine(database_url)
-        async with engine.connect() as conn:
-            resume_id = await _seed(conn, RESUME_CHUNKS)
+        async with open_engine(database_url) as engine, engine.connect() as conn:
+            resume_id = await seed_resume(conn, RESUME_CHUNKS)
             # More chunks nearer the query than the index's 40 first candidates.
-            await _seed(conn, [f"Kubernetes and Terraform {i}" for i in range(100)])
+            await seed_resume(
+                conn, [f"Kubernetes and Terraform {i}" for i in range(100)]
+            )
             # Leaves the HNSW index as the only way to find a resume's chunks.
             await conn.execute(
                 text(
@@ -102,7 +74,6 @@ def test_finds_the_resume_through_the_index_among_closer_chunks(
             await conn.execute(text("SET LOCAL enable_seqscan = off"))
             found = await _search(conn, resume_id, "Kubernetes and Terraform")
             await conn.rollback()
-        await engine.dispose()
         return found
 
     found = asyncio.run(run())
@@ -123,11 +94,8 @@ def test_an_uploaded_resume_can_be_searched(
     resume_id = uuid.UUID(response.json()["id"])
 
     async def run() -> list[str]:
-        engine = create_async_engine(database_url)
-        async with engine.connect() as conn:
-            found = await _search(conn, resume_id, "Terraform")
-        await engine.dispose()
-        return found
+        async with open_engine(database_url) as engine, engine.connect() as conn:
+            return await _search(conn, resume_id, "Terraform")
 
     assert asyncio.run(run()) == [
         "Jordan Rivera\nRan Kubernetes clusters with Terraform"

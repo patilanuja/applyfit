@@ -6,12 +6,11 @@ import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import Settings
 from app.main import create_app
 from app.models import StatusEvent
-from tests.conftest import MakeToken, bearer
+from tests.conftest import MakeToken, bearer, open_engine
 
 URL = "/api/v1/applications"
 
@@ -24,16 +23,13 @@ def auth(make_token: MakeToken) -> dict[str, str]:
 
 
 async def _fetch_events(database_url: str, application_id: str) -> list[Event]:
-    engine = create_async_engine(database_url)
-    async with engine.connect() as conn:
+    async with open_engine(database_url) as engine, engine.connect() as conn:
         rows = await conn.execute(
             select(StatusEvent.from_status, StatusEvent.to_status)
             .where(StatusEvent.application_id == uuid.UUID(application_id))
             .order_by(StatusEvent.changed_at)
         )
-        events = [(f.value if f else None, t.value) for f, t in rows]
-    await engine.dispose()
-    return events
+        return [(f.value if f else None, t.value) for f, t in rows]
 
 
 def _events(database_url: str, application_id: str) -> list[Event]:
@@ -186,15 +182,17 @@ def test_a_change_that_waited_is_timed_after_the_one_it_waited_for(
         )
 
     async def run() -> None:
-        engine = create_async_engine(database_url)
-        async with engine.connect() as waiting, engine.connect() as first:
+        async with (
+            open_engine(database_url) as engine,
+            engine.connect() as waiting,
+            engine.connect() as first,
+        ):
             await waiting.execute(select(1))  # begins its transaction
             await asyncio.sleep(0.01)
             await first.execute(event("applied"))
             await first.commit()
             await waiting.execute(event("interview"))
             await waiting.commit()
-        await engine.dispose()
 
     asyncio.run(run())
 

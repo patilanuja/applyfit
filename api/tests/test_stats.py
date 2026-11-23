@@ -5,12 +5,12 @@ from datetime import UTC, date, datetime, timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.db import create_engine, create_sessionmaker
+from app.db import create_sessionmaker
 from app.models import AnalysisStatus, FitAnalysis, Resume, User
 from app.schemas.stats import Stats
 from app.services.guest_seed import seed_guest
 from app.services.stats import user_stats
-from tests.conftest import MakeToken, bearer
+from tests.conftest import MakeToken, bearer, open_engine
 from tests.fake_llm import FakeLLM
 
 # A Friday; its week starts on Monday, Oct 19.
@@ -19,16 +19,13 @@ NOW = datetime(2026, 10, 23, 15, 0, tzinfo=UTC)
 
 def _guest_stats(database_url: str, llm: FakeLLM, today: date) -> Stats:
     async def run() -> Stats:
-        engine = create_engine(database_url)
-        sessionmaker = create_sessionmaker(engine)
-        try:
+        async with open_engine(database_url) as engine:
+            sessionmaker = create_sessionmaker(engine)
             await seed_guest(sessionmaker, llm, NOW)
             async with sessionmaker() as session:
                 guest_id = await session.scalar(select(User.id).where(User.is_guest))
                 assert guest_id is not None
                 return await user_stats(session, guest_id, today)
-        finally:
-            await engine.dispose()
 
     return asyncio.run(run())
 
@@ -140,8 +137,10 @@ def test_average_uses_each_application_latest_finished_score(
     user_id = api.get("/api/v1/me", headers=headers).json()["id"]
 
     async def add_analyses() -> None:
-        engine = create_engine(database_url)
-        async with create_sessionmaker(engine)() as session:
+        async with (
+            open_engine(database_url) as engine,
+            create_sessionmaker(engine)() as session,
+        ):
             resume = Resume(user_id=uuid.UUID(user_id), filename="r", raw_text="")
             session.add(resume)
             await session.flush()
@@ -161,7 +160,6 @@ def test_average_uses_each_application_latest_finished_score(
                     )
                 )
             await session.commit()
-        await engine.dispose()
 
     asyncio.run(add_analyses())
 

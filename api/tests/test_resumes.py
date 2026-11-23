@@ -5,13 +5,12 @@ import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.config import Settings
 from app.main import create_app
 from app.models import Resume, ResumeChunk
 from app.routers.resumes import MAX_UPLOAD_BYTES, _filename
-from tests.conftest import MakeToken, bearer
+from tests.conftest import MakeToken, bearer, open_engine
 from tests.fake_llm import FakeLLM, embedding
 from tests.pdf import make_pdf
 
@@ -36,12 +35,10 @@ def _upload(
 
 
 async def _count_active(database_url: str) -> int:
-    engine = create_async_engine(database_url)
-    async with engine.connect() as conn:
+    async with open_engine(database_url) as engine, engine.connect() as conn:
         count = await conn.scalar(
             select(func.count()).select_from(Resume).where(Resume.is_active)
         )
-    await engine.dispose()
     return count or 0
 
 
@@ -59,16 +56,13 @@ def test_upload_keeps_the_text(api: TestClient, auth: dict[str, str]) -> None:
 async def _fetch_chunks(
     database_url: str, resume_id: str
 ) -> list[tuple[int, str, list[float]]]:
-    engine = create_async_engine(database_url)
-    async with engine.connect() as conn:
+    async with open_engine(database_url) as engine, engine.connect() as conn:
         rows = await conn.execute(
             select(ResumeChunk.chunk_index, ResumeChunk.content, ResumeChunk.embedding)
             .where(ResumeChunk.resume_id == uuid.UUID(resume_id))
             .order_by(ResumeChunk.chunk_index)
         )
-        chunks = [(index, content, list(vector)) for index, content, vector in rows]
-    await engine.dispose()
-    return chunks
+        return [(index, content, list(vector)) for index, content, vector in rows]
 
 
 def test_upload_stores_embedded_chunks(
