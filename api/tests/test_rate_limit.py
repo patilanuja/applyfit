@@ -2,7 +2,6 @@ import asyncio
 import uuid
 from datetime import UTC, datetime
 
-import pytest
 from redis.asyncio import Redis
 
 from app.errors import CodedHTTPException
@@ -33,15 +32,6 @@ def _use(
         return results
 
     return asyncio.run(run())
-
-
-@pytest.fixture(autouse=True)
-def _empty_redis(redis_url: str) -> None:
-    async def run() -> None:
-        async with Redis.from_url(redis_url) as redis:
-            await redis.flushdb()
-
-    asyncio.run(run())
 
 
 def test_a_user_gets_ten_analyses_a_day(redis_url: str) -> None:

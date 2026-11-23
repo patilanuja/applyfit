@@ -29,7 +29,6 @@ async def _work_through(
             raise RuntimeError("job failed")
 
     async with Redis.from_url(redis_url) as redis:
-        await redis.flushdb()
         for job_id in jobs:
             await enqueue(redis, job_id)
         worker = asyncio.create_task(run_worker(redis, handle, timeout=0.1))
@@ -76,10 +75,9 @@ def _queue_length(redis_url: str) -> int:
     return asyncio.run(run())
 
 
-def _flush_and_enqueue(redis_url: str, job_id: str) -> None:
+def _enqueue(redis_url: str, job_id: str) -> None:
     async def run() -> None:
         async with Redis.from_url(redis_url) as redis:
-            await redis.flushdb()
             await enqueue(redis, job_id)
 
     asyncio.run(run())
@@ -99,7 +97,7 @@ def test_app_runs_queued_jobs(
         handled.append(analysis_id)
 
     monkeypatch.setattr("app.main.run_analysis", run_analysis)
-    _flush_and_enqueue(redis_url, str(job_id))
+    _enqueue(redis_url, str(job_id))
     app_settings = settings.model_copy(
         update={"redis_url": redis_url, "run_worker": True}
     )
@@ -113,7 +111,7 @@ def test_app_runs_queued_jobs(
 def test_app_with_the_worker_off_leaves_jobs_queued(
     settings: Settings, redis_url: str
 ) -> None:
-    _flush_and_enqueue(redis_url, "job-1")
+    _enqueue(redis_url, "job-1")
     with TestClient(create_app(settings.model_copy(update={"redis_url": redis_url}))):
         time.sleep(0.2)
     assert _queue_length(redis_url) == 1

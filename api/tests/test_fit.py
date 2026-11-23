@@ -396,7 +396,6 @@ def test_analyses_a_stopped_worker_left_behind_are_marked_failed(
             open_engine(database_url) as engine,
             Redis.from_url(redis_url) as redis,
         ):
-            await redis.flushdb()
             await enqueue(redis, str(waiting))
             count = await fail_interrupted(create_sessionmaker(engine), redis)
         ids = (running, lost, waiting, just_added)

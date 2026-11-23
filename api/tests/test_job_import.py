@@ -15,7 +15,6 @@ from app.services.job_import import JobImportError, fetch_page, import_job
 from tests.conftest import MakeToken, bearer
 from tests.fake_llm import FakeLLM
 from tests.fake_server import Handler
-from tests.test_analyses import _flush
 
 URL = "https://jobs.example.com/42"
 
@@ -328,7 +327,6 @@ def test_reads_no_more_than_the_size_limit(monkeypatch: pytest.MonkeyPatch) -> N
 
 @pytest.fixture
 def api(db_settings: Settings, redis_url: str) -> Iterator[TestClient]:
-    _flush(redis_url)
     settings = db_settings.model_copy(update={"redis_url": redis_url})
     with TestClient(create_app(settings)) as c:
         yield c

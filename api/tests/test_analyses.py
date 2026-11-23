@@ -14,7 +14,7 @@ from sqlalchemy import select
 from app.config import Settings
 from app.main import create_app
 from app.models import FitAnalysis
-from app.queue import QUEUE_KEY
+from app.queue import queued
 from tests.conftest import MakeToken, bearer, open_engine
 from tests.fake_llm import FakeLLM
 from tests.pdf import make_pdf
@@ -23,21 +23,10 @@ from tests.test_fit import FIT, JOB_DESCRIPTION, REQUIREMENTS
 UNREACHABLE_REDIS = "redis://127.0.0.1:1/0"
 
 
-def _flush(redis_url: str) -> None:
-    async def run() -> None:
-        async with Redis.from_url(redis_url) as redis:
-            await redis.flushdb()
-
-    asyncio.run(run())
-
-
 def _queued(redis_url: str) -> list[str]:
     async def run() -> list[str]:
         async with Redis.from_url(redis_url) as redis:
-            items = await redis.lrange(QUEUE_KEY, 0, -1)
-            return [
-                item.decode() if isinstance(item, bytes) else item for item in items
-            ]
+            return await queued(redis)
 
     return asyncio.run(run())
 
@@ -45,7 +34,6 @@ def _queued(redis_url: str) -> list[str]:
 @pytest.fixture
 def queue_settings(db_settings: Settings, redis_url: str) -> Settings:
     """The test database and an empty test Redis."""
-    _flush(redis_url)
     return db_settings.model_copy(update={"redis_url": redis_url})
 
 

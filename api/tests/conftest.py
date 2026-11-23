@@ -20,6 +20,7 @@ from opentelemetry.sdk.metrics.export import (
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from redis import Redis
 from sqlalchemy import insert, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from testcontainers.community.postgres import PostgresContainer
@@ -146,11 +147,19 @@ def database_url() -> Iterator[str]:
 
 
 @pytest.fixture(scope="session")
-def redis_url() -> Iterator[str]:
+def _redis_server() -> Iterator[str]:
     with RedisContainer("redis:7-alpine") as redis:
         host = redis.get_container_host_ip()
         port = redis.get_exposed_port(6379)
         yield f"redis://{host}:{port}/0"
+
+
+@pytest.fixture
+def redis_url(_redis_server: str) -> str:
+    """The test Redis, emptied first."""
+    with Redis.from_url(_redis_server) as redis:
+        redis.flushdb()
+    return _redis_server
 
 
 @asynccontextmanager
