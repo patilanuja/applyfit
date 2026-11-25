@@ -27,6 +27,7 @@ from app.models import (
 )
 from app.queue import enqueue
 from app.services.fit import (
+    INTERRUPTED,
     Fit,
     Requirements,
     complete_json_with_retry,
@@ -405,8 +406,8 @@ def test_analyses_a_stopped_worker_left_behind_are_marked_failed(
 
     assert count == 2
     assert rows == [
-        (AnalysisStatus.failed, "The analysis was interrupted. Try again."),
-        (AnalysisStatus.failed, "The analysis was interrupted. Try again."),
+        (AnalysisStatus.failed, INTERRUPTED),
+        (AnalysisStatus.failed, INTERRUPTED),
         (AnalysisStatus.queued, None),
         (AnalysisStatus.queued, None),
     ]
@@ -440,10 +441,7 @@ def test_a_cancelled_analysis_is_marked_interrupted(
                 await task
         return await _status_and_error(database_url, analysis_id)
 
-    assert asyncio.run(run()) == (
-        AnalysisStatus.failed,
-        "The analysis was interrupted. Try again.",
-    )
+    assert asyncio.run(run()) == (AnalysisStatus.failed, INTERRUPTED)
 
 
 def test_the_app_fails_interrupted_analyses_when_its_worker_starts(
