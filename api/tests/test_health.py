@@ -3,10 +3,10 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
+from tests.conftest import UNREACHABLE_REDIS
 
 # Nothing listens on port 1, so connections are refused straight away.
 UNREACHABLE_DB = "postgresql+asyncpg://applyfit:applyfit@127.0.0.1:1/applyfit"
-UNREACHABLE_REDIS = "redis://127.0.0.1:1/0"
 
 
 @pytest.fixture

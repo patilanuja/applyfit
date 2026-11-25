@@ -6,7 +6,7 @@ from pydantic import SecretStr
 
 from app.config import Settings
 from app.main import create_app
-from tests.conftest import bearer
+from tests.conftest import bearer, guest_auth
 from tests.fake_llm import FakeLLM
 
 ADMIN_TOKEN = "admin-token-for-tests"
@@ -21,8 +21,7 @@ def admin_api(db_settings: Settings) -> Iterator[TestClient]:
 
 
 def _guest_companies(api: TestClient) -> set[str]:
-    token = api.post("/api/v1/auth/guest").json()["token"]
-    response = api.get("/api/v1/applications", headers=bearer(token))
+    response = api.get("/api/v1/applications", headers=guest_auth(api))
     return {a["company"] for a in response.json()["items"]}
 
 

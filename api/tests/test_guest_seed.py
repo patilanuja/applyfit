@@ -10,7 +10,7 @@ from app.llm import LLMError
 from app.models import FitAnalysis, ResumeChunk, StatusEvent
 from app.services.chunking import chunk_text
 from app.services.guest_seed import APPLICATIONS, RESUME, seed_guest
-from tests.conftest import MakeToken, bearer, open_engine
+from tests.conftest import MakeToken, bearer, guest_auth, open_engine
 from tests.fake_llm import FakeLLM
 
 NOW = datetime(2026, 10, 23, 15, 0, tzinfo=UTC)
@@ -36,11 +36,6 @@ def _count(database_url: str, model: type) -> int:
     return asyncio.run(run())
 
 
-def _guest(api: TestClient) -> dict[str, str]:
-    token = api.post("/api/v1/auth/guest").json()["token"]
-    return bearer(token)
-
-
 def _applications(api: TestClient, headers: dict[str, str]) -> list[dict[str, str]]:
     response = api.get("/api/v1/applications", headers=headers)
     assert response.status_code == 200
@@ -52,7 +47,7 @@ def test_seed_fills_the_guest_account(
     api: TestClient, database_url: str, llm: FakeLLM
 ) -> None:
     _seed(database_url, llm)
-    guest = _guest(api)
+    guest = guest_auth(api)
 
     applications = _applications(api, guest)
     assert len(applications) == len(APPLICATIONS)
@@ -90,7 +85,7 @@ def test_analyzing_a_seeded_application_reuses_its_result(
     api: TestClient, database_url: str, llm: FakeLLM
 ) -> None:
     _seed(database_url, llm)
-    guest = _guest(api)
+    guest = guest_auth(api)
     fernhill = next(
         a for a in _applications(api, guest) if a["company"] == "Fernhill Software"
     )
@@ -110,7 +105,7 @@ def test_seeding_again_replaces_only_the_guest_data(
     api: TestClient, database_url: str, llm: FakeLLM, make_token: MakeToken
 ) -> None:
     _seed(database_url, llm)
-    guest = _guest(api)
+    guest = guest_auth(api)
     user = bearer(make_token("github:1"))
     new = {"company": "Added by a visitor", "role": "Engineer"}
     assert api.post("/api/v1/applications", json=new, headers=guest).is_success
@@ -138,4 +133,4 @@ def test_a_model_outage_keeps_the_old_data(
     with pytest.raises(LLMError):
         _seed(database_url, llm)
 
-    assert len(_applications(api, _guest(api))) == len(APPLICATIONS)
+    assert len(_applications(api, guest_auth(api))) == len(APPLICATIONS)

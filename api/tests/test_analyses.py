@@ -15,12 +15,10 @@ from app.config import Settings
 from app.main import create_app
 from app.models import FitAnalysis
 from app.queue import queued
-from tests.conftest import MakeToken, bearer, open_engine
+from tests.conftest import UNREACHABLE_REDIS, MakeToken, bearer, guest_auth, open_engine
 from tests.fake_llm import FakeLLM
 from tests.pdf import make_pdf
 from tests.test_fit import FIT, JOB_DESCRIPTION, REQUIREMENTS
-
-UNREACHABLE_REDIS = "redis://127.0.0.1:1/0"
 
 
 def _queued(redis_url: str) -> list[str]:
@@ -41,11 +39,6 @@ def queue_settings(db_settings: Settings, redis_url: str) -> Settings:
 def api(queue_settings: Settings) -> Iterator[TestClient]:
     with TestClient(create_app(queue_settings)) as c:
         yield c
-
-
-@pytest.fixture
-def auth(make_token: MakeToken) -> dict[str, str]:
-    return bearer(make_token("github:1"))
 
 
 def _application(
@@ -407,7 +400,7 @@ def test_the_eleventh_analysis_of_the_day_is_refused(
 
 
 def test_the_guest_is_refused_after_three(api: TestClient) -> None:
-    guest = bearer(api.post("/api/v1/auth/guest").json()["token"])
+    guest = guest_auth(api)
     _upload_resume(api, guest)
     for _ in range(3):
         assert _analyze(api, guest, _application(api, guest)).status_code == 202

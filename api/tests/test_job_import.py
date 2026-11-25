@@ -12,7 +12,7 @@ from app.config import Settings
 from app.main import create_app
 from app.services import job_import
 from app.services.job_import import JobImportError, fetch_page, import_job
-from tests.conftest import MakeToken, bearer
+from tests.conftest import UNREACHABLE_REDIS, guest_auth
 from tests.fake_llm import FakeLLM
 from tests.fake_server import Handler
 
@@ -333,11 +333,6 @@ def api(db_settings: Settings, redis_url: str) -> Iterator[TestClient]:
 
 
 @pytest.fixture
-def auth(make_token: MakeToken) -> dict[str, str]:
-    return bearer(make_token("github:1"))
-
-
-@pytest.fixture
 def page(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The page every fetch returns is its last item; fetched URLs are added before."""
     fetched = [_page(POSTING)]
@@ -420,7 +415,7 @@ def test_the_twenty_first_import_of_the_day_is_refused(
 def test_imports_do_not_use_up_analyses(
     api: TestClient, auth: dict[str, str], page: list[str]
 ) -> None:
-    guest = bearer(api.post("/api/v1/auth/guest").json()["token"])
+    guest = guest_auth(api)
     for _ in range(10):
         assert _post(api, guest).status_code == 200
 
@@ -437,7 +432,7 @@ def test_imports_do_not_use_up_analyses(
 def test_import_without_redis_is_unavailable(
     db_settings: Settings, auth: dict[str, str], page: list[str]
 ) -> None:
-    settings = db_settings.model_copy(update={"redis_url": "redis://127.0.0.1:1/0"})
+    settings = db_settings.model_copy(update={"redis_url": UNREACHABLE_REDIS})
     with TestClient(create_app(settings)) as api:
         response = _post(api, auth)
 

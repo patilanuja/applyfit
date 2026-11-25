@@ -3,14 +3,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.conftest import MakeToken, bearer
-
 URL = "/api/v1/applications"
-
-
-@pytest.fixture
-def auth(make_token: MakeToken) -> dict[str, str]:
-    return bearer(make_token("github:1"))
 
 
 def _create(api: TestClient, auth: dict[str, str], **fields: Any) -> dict[str, Any]:

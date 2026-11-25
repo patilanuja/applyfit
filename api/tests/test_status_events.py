@@ -3,7 +3,6 @@ import uuid
 from typing import Any
 
 import httpx2 as httpx
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import insert, select
 
@@ -15,11 +14,6 @@ from tests.conftest import MakeToken, bearer, open_engine
 URL = "/api/v1/applications"
 
 Event = tuple[str | None, str]
-
-
-@pytest.fixture
-def auth(make_token: MakeToken) -> dict[str, str]:
-    return bearer(make_token("github:1"))
 
 
 async def _fetch_events(database_url: str, application_id: str) -> list[Event]:

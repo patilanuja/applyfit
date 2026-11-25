@@ -10,8 +10,7 @@ from app.config import Settings
 from app.main import create_app
 from app.queue import QUEUE_KEY, enqueue
 from app.worker import run_worker
-
-UNREACHABLE_REDIS = "redis://127.0.0.1:1/0"
+from tests.conftest import UNREACHABLE_REDIS
 
 
 async def _work_through(

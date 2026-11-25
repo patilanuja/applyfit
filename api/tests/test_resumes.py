@@ -18,11 +18,6 @@ URL = "/api/v1/resumes"
 RESUME = make_pdf("Ada Lovelace\nPython developer", "Skills: SQL, FastAPI")
 
 
-@pytest.fixture
-def auth(make_token: MakeToken) -> dict[str, str]:
-    return bearer(make_token("github:1"))
-
-
 def _upload(
     api: TestClient,
     auth: dict[str, str],

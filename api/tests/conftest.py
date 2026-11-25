@@ -146,6 +146,10 @@ def database_url() -> Iterator[str]:
         yield url
 
 
+# Nothing listens on port 1, so connections are refused straight away.
+UNREACHABLE_REDIS = "redis://127.0.0.1:1/0"
+
+
 @pytest.fixture(scope="session")
 def _redis_server() -> Iterator[str]:
     with RedisContainer("redis:7-alpine") as redis:
@@ -223,6 +227,18 @@ def make_token() -> MakeToken:
 
 def bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def auth(make_token: MakeToken) -> dict[str, str]:
+    return bearer(make_token("github:1"))
+
+
+def guest_auth(api: TestClient) -> dict[str, str]:
+    """Sign in as the guest."""
+    response = api.post("/api/v1/auth/guest")
+    assert response.status_code == 200
+    return bearer(response.json()["token"])
 
 
 async def seed_resume(
