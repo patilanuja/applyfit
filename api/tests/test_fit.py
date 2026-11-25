@@ -289,6 +289,27 @@ def test_an_analysis_fails_when_the_model_is_down(
     assert analysis.error == "The model is unavailable. Try again later."
 
 
+def test_an_unexpected_error_fails_the_analysis(
+    db_settings: Settings,
+    database_url: str,
+    llm: FakeLLM,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def broken_embed(*args: object) -> list[list[float]]:
+        raise RuntimeError("bug")
+
+    llm.replies = [json.dumps(REQUIREMENTS)]
+    monkeypatch.setattr(llm, "embed", broken_embed)
+
+    analysis = _run_analysis(database_url, llm)
+
+    assert analysis.status == AnalysisStatus.failed
+    assert analysis.error == "Something went wrong."
+    assert analysis.score is None
+    assert f"analysis {analysis.id} failed" in caplog.text
+
+
 def test_an_analysis_that_is_not_queued_is_left_alone(
     db_settings: Settings, database_url: str, llm: FakeLLM
 ) -> None:
