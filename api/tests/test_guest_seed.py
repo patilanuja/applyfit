@@ -98,6 +98,7 @@ def test_analyzing_a_seeded_application_reuses_its_result(
     ).json()
     assert analysis["status"] == "done"
     assert analysis["score"] == 84
+    assert analysis["model"] == "demo data"  # web/lib/analyses.ts DEMO_MODEL matches it
     assert llm.prompts == []
 
 

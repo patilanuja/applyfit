@@ -400,7 +400,7 @@ async def _add_application(
                 ],
                 missing_skills=seed.fit.missing,
                 suggested_bullets=seed.fit.bullets,
-                model="demo data",
+                model="demo data",  # web/lib/analyses.ts matches on this string
                 latency_ms=0,
                 created_at=times[0][1] + timedelta(hours=1),
             )
