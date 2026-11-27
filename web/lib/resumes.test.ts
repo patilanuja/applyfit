@@ -69,4 +69,26 @@ describe("sendResume", () => {
       "The file must be a PDF",
     );
   });
+
+  it("fails when a proxy answers without the API's error", async () => {
+    const file = new File(["%PDF-1.4"], "cv.pdf", { type: "application/pdf" });
+    const empty = createApiClient("token", {
+      baseUrl: "http://api.test",
+      fetch: async () => new Response(null, { status: 502 }),
+    });
+    const html = createApiClient("token", {
+      baseUrl: "http://api.test",
+      fetch: async () =>
+        new Response("<h1>Bad gateway</h1>", {
+          status: 502,
+          headers: { "Content-Type": "text/html" },
+        }),
+    });
+
+    for (const client of [empty, html]) {
+      expect(await sendResume(client, file)).toBe(
+        "The API couldn't answer. Try again.",
+      );
+    }
+  });
 });

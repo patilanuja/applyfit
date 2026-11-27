@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createApiClient } from "./client";
+import { apiError, createApiClient, errorMessage } from "./client";
 
 function fakeFetch(status: number, body: unknown) {
   return vi.fn<(request: Request) => Promise<Response>>(
@@ -58,5 +58,21 @@ describe("createApiClient", () => {
     await api.POST("/api/v1/auth/guest");
 
     expect(fetch.mock.calls[0][0].headers.has("Authorization")).toBe(false);
+  });
+});
+
+describe("apiError", () => {
+  it("reads the API's error", () => {
+    const error = { code: "not_found", message: "Application not found" };
+
+    expect(apiError({ error })).toEqual(error);
+    expect(errorMessage({ error })).toBe("Application not found");
+  });
+
+  it("is null for a body that isn't the API's", () => {
+    for (const body of ["<h1>Bad gateway</h1>", "", undefined, null]) {
+      expect(apiError(body)).toBeNull();
+      expect(errorMessage(body)).toBe("The API couldn't answer. Try again.");
+    }
   });
 });

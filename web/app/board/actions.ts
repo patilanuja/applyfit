@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 
 import { auth } from "@/auth";
-import { createApiClient } from "@/lib/api/client";
+import { apiError, createApiClient, errorMessage } from "@/lib/api/client";
 import {
   type ApplicationStatus,
   type FormErrors,
@@ -26,9 +26,9 @@ export async function moveApplication(
   if (!session?.apiToken) {
     return { ok: false, message: "You're signed out. Sign in again." };
   }
-  let error;
+  let error, response;
   try {
-    ({ error } = await createApiClient(session.apiToken).PATCH(
+    ({ error, response } = await createApiClient(session.apiToken).PATCH(
       "/api/v1/applications/{application_id}",
       { params: { path: { application_id: id } }, body: { status } },
     ));
@@ -38,8 +38,8 @@ export async function moveApplication(
   }
   // Even after a refusal, so the board shows what the API really holds.
   refresh();
-  if (error) {
-    return { ok: false, message: error.error.message };
+  if (!response.ok) {
+    return { ok: false, message: errorMessage(error) };
   }
   return { ok: true };
 }
@@ -65,9 +65,9 @@ export async function saveApplication(
     return fail("You're signed out. Sign in again.");
   }
   const api = createApiClient(session.apiToken);
-  let error;
+  let error, response;
   try {
-    ({ error } = id
+    ({ error, response } = id
       ? await api.PATCH("/api/v1/applications/{application_id}", {
           params: { path: { application_id: id } },
           body,
@@ -78,11 +78,11 @@ export async function saveApplication(
   }
   // Even after a refusal: the application may have been deleted elsewhere.
   refresh();
-  if (error) {
+  if (!response.ok) {
     // The API names fields as the form does, so its details land on them.
-    const details = error.error.details ?? [];
+    const details = apiError(error)?.details ?? [];
     if (details.length === 0) {
-      return fail(error.error.message);
+      return fail(errorMessage(error));
     }
     return fail(
       "Check the highlighted fields.",

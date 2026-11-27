@@ -20,3 +20,19 @@ export function createApiClient(
     ...options,
   });
 }
+
+/**
+ * The API's error from a failed response, or null if the body isn't one. A
+ * proxy in front of the API can answer with an HTML page or nothing at all,
+ * which openapi-fetch returns as a string or undefined.
+ */
+export function apiError(error: unknown): ApiError | null {
+  return typeof error === "object" && error !== null && "error" in error
+    ? (error as { error: ApiError }).error
+    : null;
+}
+
+/** What to tell the user about a failed response. */
+export function errorMessage(error: unknown): string {
+  return apiError(error)?.message ?? "The API couldn't answer. Try again.";
+}

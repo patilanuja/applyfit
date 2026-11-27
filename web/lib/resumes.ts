@@ -1,4 +1,4 @@
-import type { createApiClient } from "@/lib/api/client";
+import { type createApiClient, errorMessage } from "./api/client";
 import type { components } from "@/lib/api/schema";
 
 type ApiClient = ReturnType<typeof createApiClient>;
@@ -25,7 +25,7 @@ export async function sendResume(
   api: ApiClient,
   file: File,
 ): Promise<string | null> {
-  const { error } = await api.POST("/api/v1/resumes", {
+  const { error, response } = await api.POST("/api/v1/resumes", {
     // The spec types a binary field as a string, so the File goes in here.
     body: { file: file.name },
     bodySerializer: () => {
@@ -34,5 +34,5 @@ export async function sendResume(
       return form;
     },
   });
-  return error ? error.error.message : null;
+  return response.ok ? null : errorMessage(error);
 }
