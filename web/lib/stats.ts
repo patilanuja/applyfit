@@ -1,17 +1,11 @@
-import type { createApiClient } from "@/lib/api/client";
+import { type ApiClient, unwrap } from "./api/client";
 import type { components } from "@/lib/api/schema";
 
 export type Stats = components["schemas"]["Stats"];
 
 /** The signed-in user's stats. */
-export async function getStats(
-  api: ReturnType<typeof createApiClient>,
-): Promise<Stats> {
-  const { data, error } = await api.GET("/api/v1/stats");
-  if (error) {
-    throw new Error(error.error.message);
-  }
-  return data;
+export async function getStats(api: ApiClient): Promise<Stats> {
+  return unwrap(await api.GET("/api/v1/stats"));
 }
 
 /** 0.5714 → "57%"; no rate yet → "–". */

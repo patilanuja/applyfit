@@ -1,7 +1,5 @@
-import type { createApiClient } from "@/lib/api/client";
+import { type ApiClient, errorMessage, unwrap } from "./api/client";
 import type { components } from "@/lib/api/schema";
-
-type ApiClient = ReturnType<typeof createApiClient>;
 
 export type Analysis = components["schemas"]["FitAnalysisOut"];
 
@@ -20,8 +18,9 @@ export async function startAnalysis(
     "/api/v1/applications/{application_id}/analyze",
     { params: { path: { application_id: applicationId } } },
   );
-  if (error) {
-    return { ok: false, message: error.error.message };
+  // Only a successful response has data.
+  if (!data) {
+    return { ok: false, message: errorMessage(error) };
   }
   return { ok: true, id: data.analysis_id };
 }
@@ -31,18 +30,12 @@ export async function getAnalysis(
   api: ApiClient,
   id: string,
 ): Promise<Analysis | null> {
-  const { data, error, response } = await api.GET(
-    "/api/v1/analyses/{analysis_id}",
-    { params: { path: { analysis_id: id } } },
-  );
+  const result = await api.GET("/api/v1/analyses/{analysis_id}", {
+    params: { path: { analysis_id: id } },
+  });
   // 422: the id isn't a UUID, so no analysis can have it.
-  if (response.status === 404 || response.status === 422) {
-    return null;
-  }
-  if (error) {
-    throw new Error(error.error.message);
-  }
-  return data;
+  const { status } = result.response;
+  return status === 404 || status === 422 ? null : unwrap(result);
 }
 
 /** Still waiting for the worker: the page keeps polling. */

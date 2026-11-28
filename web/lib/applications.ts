@@ -1,4 +1,4 @@
-import type { createApiClient } from "@/lib/api/client";
+import { type ApiClient, unwrap } from "./api/client";
 import type { components } from "@/lib/api/schema";
 
 export type Application = components["schemas"]["ApplicationOut"];
@@ -17,17 +17,14 @@ export const STATUSES: { value: ApplicationStatus; label: string }[] = [
 const PAGE_SIZE = 100;
 
 /** Every application of the token's user, newest first. */
-export async function listApplications(
-  api: ReturnType<typeof createApiClient>,
-): Promise<Application[]> {
+export async function listApplications(api: ApiClient): Promise<Application[]> {
   const applications: Application[] = [];
   while (true) {
-    const { data, error } = await api.GET("/api/v1/applications", {
-      params: { query: { limit: PAGE_SIZE, offset: applications.length } },
-    });
-    if (error) {
-      throw new Error(error.error.message);
-    }
+    const data = unwrap(
+      await api.GET("/api/v1/applications", {
+        params: { query: { limit: PAGE_SIZE, offset: applications.length } },
+      }),
+    );
     applications.push(...data.items);
     if (data.items.length === 0 || applications.length >= data.total) {
       return applications;

@@ -21,6 +21,8 @@ export function createApiClient(
   });
 }
 
+export type ApiClient = ReturnType<typeof createApiClient>;
+
 /**
  * The API's error from a failed response, or null if the body isn't one. A
  * proxy in front of the API can answer with an HTML page or nothing at all,
@@ -35,4 +37,23 @@ export function apiError(error: unknown): ApiError | null {
 /** What to tell the user about a failed response. */
 export function errorMessage(error: unknown): string {
   return apiError(error)?.message ?? "The API couldn't answer. Try again.";
+}
+
+/**
+ * The data of a successful response; otherwise throws what to tell the user.
+ * Checks the status, since a failure without the API's body has no error.
+ */
+export function unwrap<T>({
+  data,
+  error,
+  response,
+}: {
+  data?: T;
+  error?: unknown;
+  response: Response;
+}): T {
+  if (!response.ok) {
+    throw new Error(errorMessage(error));
+  }
+  return data as T;
 }

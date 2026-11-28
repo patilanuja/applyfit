@@ -38,6 +38,17 @@ describe("getActiveResume", () => {
       "Boom",
     );
   });
+
+  it("throws when a proxy answers without the API's error", async () => {
+    const client = createApiClient("token", {
+      baseUrl: "http://api.test",
+      fetch: async () => new Response(null, { status: 502 }),
+    });
+
+    await expect(getActiveResume(client)).rejects.toThrow(
+      "The API couldn't answer. Try again.",
+    );
+  });
 });
 
 describe("sendResume", () => {

@@ -1,7 +1,5 @@
-import { type createApiClient, errorMessage } from "./api/client";
+import { type ApiClient, errorMessage, unwrap } from "./api/client";
 import type { components } from "@/lib/api/schema";
-
-type ApiClient = ReturnType<typeof createApiClient>;
 
 export type Resume = components["schemas"]["ResumeOut"];
 
@@ -10,14 +8,8 @@ export const MAX_RESUME_BYTES = 2 * 1024 * 1024;
 
 /** The user's active resume, or null before the first upload. */
 export async function getActiveResume(api: ApiClient): Promise<Resume | null> {
-  const { data, error, response } = await api.GET("/api/v1/resumes/active");
-  if (response.status === 404) {
-    return null;
-  }
-  if (error) {
-    throw new Error(error.error.message);
-  }
-  return data;
+  const result = await api.GET("/api/v1/resumes/active");
+  return result.response.status === 404 ? null : unwrap(result);
 }
 
 /** Uploads a PDF; returns the API's error message if it refuses it. */
