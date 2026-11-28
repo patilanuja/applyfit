@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -21,7 +22,7 @@ export default function SignOutPage() {
         <CardDescription>Are you sure you want to sign out?</CardDescription>
       </CardHeader>
       <CardFooter className="justify-end gap-2">
-        <Link href="/" className={buttonVariants({ variant: "outline" })}>
+        <Link href="/" className={cn(buttonVariants({ variant: "outline" }))}>
           Cancel
         </Link>
         <form
