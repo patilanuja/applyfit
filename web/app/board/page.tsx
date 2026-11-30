@@ -1,25 +1,14 @@
 import type { Metadata } from "next";
-import { io } from "next/cache";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { auth } from "@/auth";
 import { ApplicationBoard } from "@/components/application-board";
-import { createApiClient } from "@/lib/api/client";
 import { listApplications } from "@/lib/applications";
+import { requireApi } from "@/lib/require-api";
 
 export const metadata: Metadata = { title: "Board · ApplyFit" };
 
 async function Board() {
-  // Auth.js uses crypto before it reads cookies; io() keeps that out of the prerender.
-  await io();
-  const session = await auth();
-  if (!session?.apiToken) {
-    redirect("/signin?callbackUrl=/board");
-  }
-  const applications = await listApplications(
-    createApiClient(session.apiToken),
-  );
+  const applications = await listApplications(await requireApi("/board"));
   return <ApplicationBoard applications={applications} />;
 }
 

@@ -12,8 +12,7 @@ import {
   WEB_LINK,
   readApplicationForm,
 } from "@/lib/applications";
-
-export type ActionResult = { ok: true } | { ok: false; message: string };
+import { type ActionResult, NO_ANSWER, SIGNED_OUT } from "@/lib/require-api";
 
 export type SaveResult =
   | { ok: true }
@@ -30,7 +29,7 @@ export async function moveApplication(
 ): Promise<ActionResult> {
   const session = await auth();
   if (!session?.apiToken) {
-    return { ok: false, message: "You're signed out. Sign in again." };
+    return { ok: false, message: SIGNED_OUT };
   }
   let error, response;
   try {
@@ -40,7 +39,7 @@ export async function moveApplication(
     ));
   } catch {
     // No refresh: reloading the board would fail the same way.
-    return { ok: false, message: "The API didn't respond. Try again." };
+    return { ok: false, message: NO_ANSWER };
   }
   // Even after a refusal, so the board shows what the API really holds.
   refresh();
@@ -68,7 +67,7 @@ export async function saveApplication(
 
   const session = await auth();
   if (!session?.apiToken) {
-    return fail("You're signed out. Sign in again.");
+    return fail(SIGNED_OUT);
   }
   const api = createApiClient(session.apiToken);
   let error, response;
@@ -80,7 +79,7 @@ export async function saveApplication(
         })
       : await api.POST("/api/v1/applications", { body }));
   } catch {
-    return fail("The API didn't respond. Try again.");
+    return fail(NO_ANSWER);
   }
   // Even after a refusal: the application may have been deleted elsewhere.
   refresh();
@@ -113,7 +112,7 @@ export async function importJob(url: string): Promise<ImportResult> {
   }
   const session = await auth();
   if (!session?.apiToken) {
-    return { ok: false, message: "You're signed out. Sign in again." };
+    return { ok: false, message: SIGNED_OUT };
   }
   let data, error, response;
   try {
@@ -122,7 +121,7 @@ export async function importJob(url: string): Promise<ImportResult> {
       { body: { url } },
     ));
   } catch {
-    return { ok: false, message: "The API didn't respond. Try again." };
+    return { ok: false, message: NO_ANSWER };
   }
   if (!response.ok || !data) {
     return { ok: false, message: errorMessage(error) };
@@ -134,7 +133,7 @@ export async function importJob(url: string): Promise<ImportResult> {
 export async function deleteApplication(id: string): Promise<ActionResult> {
   const session = await auth();
   if (!session?.apiToken) {
-    return { ok: false, message: "You're signed out. Sign in again." };
+    return { ok: false, message: SIGNED_OUT };
   }
   let error, response;
   try {
@@ -143,7 +142,7 @@ export async function deleteApplication(id: string): Promise<ActionResult> {
       { params: { path: { application_id: id } } },
     ));
   } catch {
-    return { ok: false, message: "The API didn't respond. Try again." };
+    return { ok: false, message: NO_ANSWER };
   }
   refresh();
   // Not found: it's gone already, which is what was asked.

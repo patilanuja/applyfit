@@ -1,23 +1,14 @@
 import type { Metadata } from "next";
-import { io } from "next/cache";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { auth } from "@/auth";
 import { WeeklyChart } from "@/components/weekly-chart";
-import { createApiClient } from "@/lib/api/client";
 import { applications, formatRate, formatScore, getStats } from "@/lib/stats";
+import { requireApi } from "@/lib/require-api";
 
 export const metadata: Metadata = { title: "Stats · ApplyFit" };
 
 async function StatsView() {
-  // Auth.js uses crypto before it reads cookies; io() keeps that out of the prerender.
-  await io();
-  const session = await auth();
-  if (!session?.apiToken) {
-    redirect("/signin?callbackUrl=/stats");
-  }
-  const stats = await getStats(createApiClient(session.apiToken));
+  const stats = await getStats(await requireApi("/stats"));
   const added = stats.weekly.reduce((sum, week) => sum + week.count, 0);
   const figures = [
     {

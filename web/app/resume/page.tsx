@@ -1,24 +1,15 @@
 import type { Metadata } from "next";
-import { io } from "next/cache";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { auth } from "@/auth";
 import { LocalDate } from "@/components/local-date";
 import { ResumeUpload } from "@/components/resume-upload";
-import { createApiClient } from "@/lib/api/client";
 import { getActiveResume } from "@/lib/resumes";
+import { requireApi } from "@/lib/require-api";
 
 export const metadata: Metadata = { title: "Resume · ApplyFit" };
 
 async function ActiveResume() {
-  // Auth.js uses crypto before it reads cookies; io() keeps that out of the prerender.
-  await io();
-  const session = await auth();
-  if (!session?.apiToken) {
-    redirect("/signin?callbackUrl=/resume");
-  }
-  const resume = await getActiveResume(createApiClient(session.apiToken));
+  const resume = await getActiveResume(await requireApi("/resume"));
 
   if (!resume) {
     return (

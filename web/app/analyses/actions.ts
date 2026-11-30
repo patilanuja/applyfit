@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { startAnalysis } from "@/lib/analyses";
 import { createApiClient } from "@/lib/api/client";
+import { NO_ANSWER, SIGNED_OUT } from "@/lib/require-api";
 
 export type AnalyzeResult = { ok: false; message: string };
 
@@ -14,7 +15,7 @@ export async function analyzeApplication(
 ): Promise<AnalyzeResult> {
   const session = await auth();
   if (!session?.apiToken) {
-    return { ok: false, message: "You're signed out. Sign in again." };
+    return { ok: false, message: SIGNED_OUT };
   }
   let result;
   try {
@@ -23,7 +24,7 @@ export async function analyzeApplication(
       applicationId,
     );
   } catch {
-    return { ok: false, message: "The API didn't respond. Try again." };
+    return { ok: false, message: NO_ANSWER };
   }
   if (!result.ok) {
     return result;

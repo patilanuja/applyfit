@@ -1,16 +1,14 @@
 import { LoaderCircle } from "lucide-react";
 import type { Metadata } from "next";
-import { io } from "next/cache";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { auth } from "@/auth";
 import { AnalyzeButton } from "@/components/analyze-button";
 import { FitResult } from "@/components/fit-result";
 import { RefreshWhile } from "@/components/refresh-while";
 import { type Analysis, getAnalysis, isPending, isStuck } from "@/lib/analyses";
-import { createApiClient } from "@/lib/api/client";
+import { requireApi } from "@/lib/require-api";
 
 export const metadata: Metadata = { title: "Fit analysis · ApplyFit" };
 
@@ -60,14 +58,8 @@ async function FitAnalysis({
 }: {
   params: PageProps<"/analyses/[id]">["params"];
 }) {
-  // Auth.js uses crypto before it reads cookies; io() keeps that out of the prerender.
-  await io();
   const { id } = await params;
-  const session = await auth();
-  if (!session?.apiToken) {
-    redirect(`/signin?callbackUrl=${encodeURIComponent(`/analyses/${id}`)}`);
-  }
-  const api = createApiClient(session.apiToken);
+  const api = await requireApi(`/analyses/${id}`);
   const analysis = await getAnalysis(api, id);
   if (!analysis) {
     notFound();
