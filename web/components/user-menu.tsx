@@ -5,6 +5,17 @@ import Link from "next/link";
 import { auth } from "@/auth";
 import { buttonVariants } from "@/components/ui/button";
 
+const NAV = [
+  ["/board", "Board"],
+  ["/resume", "Resume"],
+  ["/stats", "Stats"],
+] as const;
+
+const navLink = buttonVariants({
+  variant: "ghost",
+  className: "text-[15px] max-sm:px-1.5",
+});
+
 export async function UserMenu() {
   // Auth.js uses crypto before it reads cookies; io() keeps that out of the prerender.
   await io();
@@ -21,33 +32,11 @@ export async function UserMenu() {
 
   return (
     <div className="flex items-center gap-2 text-[15px]">
-      <Link
-        href="/board"
-        className={buttonVariants({
-          variant: "ghost",
-          className: "text-[15px] max-sm:px-1.5",
-        })}
-      >
-        Board
-      </Link>
-      <Link
-        href="/resume"
-        className={buttonVariants({
-          variant: "ghost",
-          className: "text-[15px] max-sm:px-1.5",
-        })}
-      >
-        Resume
-      </Link>
-      <Link
-        href="/stats"
-        className={buttonVariants({
-          variant: "ghost",
-          className: "text-[15px] max-sm:px-1.5",
-        })}
-      >
-        Stats
-      </Link>
+      {NAV.map(([href, label]) => (
+        <Link key={href} href={href} className={navLink}>
+          {label}
+        </Link>
+      ))}
       {user.image && (
         <Image
           src={user.image}
@@ -60,13 +49,7 @@ export async function UserMenu() {
       <span className="text-muted-foreground hidden sm:inline">
         {user.name}
       </span>
-      <Link
-        href="/signout"
-        className={buttonVariants({
-          variant: "ghost",
-          className: "text-[15px] max-sm:px-1.5",
-        })}
-      >
+      <Link href="/signout" className={navLink}>
         Sign out
       </Link>
     </div>
