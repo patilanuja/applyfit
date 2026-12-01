@@ -2,9 +2,19 @@
 
 import { cn } from "cn";
 import Link from "next/link";
-import { startTransition, useActionState, useOptimistic } from "react";
+import {
+  startTransition,
+  useActionState,
+  useOptimistic,
+  useState,
+  useTransition,
+} from "react";
 
-import { type SaveResult, saveApplication } from "@/app/board/actions";
+import {
+  type SaveResult,
+  deleteApplication,
+  saveApplication,
+} from "@/app/board/actions";
 import { AnalyzeButton } from "@/components/analyze-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -84,6 +94,24 @@ function ApplicationForm({
     null,
   );
   const errors = failed && !failed.ok ? failed.errors : {};
+  // Delete asks once more before it deletes.
+  const [confirming, setConfirming] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, startDeleting] = useTransition();
+  const busy = pending || deleting;
+
+  function remove(id: string) {
+    startDeleting(async () => {
+      savingAction();
+      const result = await deleteApplication(id);
+      if (!result.ok) {
+        setDeleteError(result.message);
+        setConfirming(false);
+        return;
+      }
+      startTransition(savedAction);
+    });
+  }
 
   // React clears the form after every submit, so a failed one shows what was typed.
   function field(name: FormField) {
@@ -217,13 +245,31 @@ function ApplicationForm({
           {failed.message}
         </p>
       )}
+      {deleteError && (
+        <p role="alert" className="text-destructive text-sm">
+          {deleteError}
+        </p>
+      )}
       <DialogFooter>
+        {application && (
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={busy}
+            onClick={() =>
+              confirming ? remove(application.id) : setConfirming(true)
+            }
+            className="sm:mr-auto"
+          >
+            {deleting ? "Deleting…" : confirming ? "Delete for good" : "Delete"}
+          </Button>
+        )}
         <DialogClose
-          render={<Button variant="outline" type="button" disabled={pending} />}
+          render={<Button variant="outline" type="button" disabled={busy} />}
         >
           Cancel
         </DialogClose>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={busy}>
           {pending ? "Saving…" : "Save"}
         </Button>
       </DialogFooter>

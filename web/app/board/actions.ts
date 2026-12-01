@@ -96,3 +96,26 @@ export async function saveApplication(
   }
   return { ok: true };
 }
+
+/** Deletes an application, with its status history and fit analyses. */
+export async function deleteApplication(id: string): Promise<ActionResult> {
+  const session = await auth();
+  if (!session?.apiToken) {
+    return { ok: false, message: "You're signed out. Sign in again." };
+  }
+  let error, response;
+  try {
+    ({ error, response } = await createApiClient(session.apiToken).DELETE(
+      "/api/v1/applications/{application_id}",
+      { params: { path: { application_id: id } } },
+    ));
+  } catch {
+    return { ok: false, message: "The API didn't respond. Try again." };
+  }
+  refresh();
+  // Not found: it's gone already, which is what was asked.
+  if (!response.ok && response.status !== 404) {
+    return { ok: false, message: errorMessage(error) };
+  }
+  return { ok: true };
+}

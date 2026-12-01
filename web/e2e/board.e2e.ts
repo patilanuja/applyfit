@@ -83,3 +83,19 @@ test(
     await expect(column(page, "Saved").getByText(company)).toHaveCount(0);
   },
 );
+
+test(
+  "a deleted application leaves the board",
+  { tag: "@writes" },
+  async ({ page }) => {
+    const company = await addApplication(page);
+    await page.getByText(company).click();
+    const dialog = page.getByRole("dialog", { name: "Edit application" });
+
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await dialog.getByRole("button", { name: "Delete for good" }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(company)).toHaveCount(0);
+  },
+);

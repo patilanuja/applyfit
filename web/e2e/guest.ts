@@ -16,7 +16,7 @@ export function column(page: Page, status: string) {
 
 /** Adds an application through the dialog; returns the company name it used. */
 export async function addApplication(page: Page) {
-  // Unique per run: the guest account is shared, and nothing deletes it.
+  // Unique per run: the guest account is shared.
   const company = `E2E Robotics ${Date.now()}`;
   await page.getByRole("button", { name: "Add application" }).click();
   const dialog = page.getByRole("dialog", { name: "Add application" });
