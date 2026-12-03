@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { auth } from "@/auth";
+import { LocalDate } from "@/components/local-date";
 import { ResumeUpload } from "@/components/resume-upload";
 import { createApiClient } from "@/lib/api/client";
-import { formatDate } from "@/lib/applications";
 import { getActiveResume } from "@/lib/resumes";
 
 export const metadata: Metadata = { title: "Resume · ApplyFit" };
@@ -40,7 +40,7 @@ async function ActiveResume() {
             {resume.filename}
           </h2>
           <p className="text-muted-foreground text-sm tabular-nums">
-            Uploaded {formatDate(resume.created_at)} ·{" "}
+            Uploaded <LocalDate value={resume.created_at} /> ·{" "}
             {resume.raw_text.length.toLocaleString("en-US")} characters
           </p>
         </div>
