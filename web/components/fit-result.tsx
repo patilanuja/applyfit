@@ -1,4 +1,4 @@
-import type { Analysis } from "@/lib/analyses";
+import { type Analysis, analysisSource } from "@/lib/analyses";
 
 function Heading({
   id,
@@ -19,17 +19,6 @@ function Heading({
       )}
     </h2>
   );
-}
-
-/** How the result was made: by which model, or copied from an earlier run. */
-function source(analysis: Analysis): string {
-  // The API copies a cached result with no time spent on it.
-  if (analysis.latency_ms === 0) {
-    return "Reused from an earlier analysis of this resume and job description.";
-  }
-  const seconds = Math.round((analysis.latency_ms ?? 0) / 1000);
-  // Non-breaking spaces keep "in 93 s." together on one line.
-  return `Scored by ${analysis.model} in\u00a0${seconds}\u00a0s.`;
 }
 
 /** A finished analysis: score, gaps, matches with their evidence, bullets. */
@@ -63,7 +52,7 @@ export function FitResult({ analysis }: { analysis: Analysis }) {
           </div>
           <p className="text-muted-foreground text-sm text-pretty">
             Must-have skills count for up to 60 points, nice-to-haves for 20 and
-            seniority for 20. {source(analysis)}
+            seniority for 20. {analysisSource(analysis)}
           </p>
         </section>
         <section aria-labelledby="fit-missing" className="flex flex-col gap-3">

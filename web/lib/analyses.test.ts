@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   type Analysis,
+  analysisSource,
   getAnalysis,
   isPending,
   startAnalysis,
@@ -88,5 +89,25 @@ describe("isPending", () => {
     ["failed", false],
   ] as const)("is %s → %s", (status, pending) => {
     expect(isPending({ ...analysis, status })).toBe(pending);
+  });
+});
+
+describe("analysisSource", () => {
+  it("names the model and the time it took", () => {
+    expect(analysisSource({ ...analysis, latency_ms: 93_400 })).toBe(
+      "Scored by llama3.2:3b in\u00a093\u00a0s.",
+    );
+  });
+
+  it("says a copied result was reused", () => {
+    expect(analysisSource({ ...analysis, latency_ms: 0 })).toBe(
+      "Reused from an earlier analysis of this resume and job description.",
+    );
+  });
+
+  it("says a seeded result is an example", () => {
+    expect(
+      analysisSource({ ...analysis, model: "demo data", latency_ms: 0 }),
+    ).toBe("An example result that comes with the demo data.");
   });
 });

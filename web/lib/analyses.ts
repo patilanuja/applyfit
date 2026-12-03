@@ -49,3 +49,21 @@ export async function getAnalysis(
 export function isPending(analysis: Analysis): boolean {
   return analysis.status === "queued" || analysis.status === "running";
 }
+
+// The model the API's guest seed (api/app/services/guest_seed.py) names.
+const DEMO_MODEL = "demo data";
+
+/** How the result was made: by which model, or copied from an earlier run. */
+export function analysisSource(analysis: Analysis): string {
+  // Checked first: demo results also have no time spent on them.
+  if (analysis.model === DEMO_MODEL) {
+    return "An example result that comes with the demo data.";
+  }
+  // The API copies a cached result with no time spent on it.
+  if (analysis.latency_ms === 0) {
+    return "Reused from an earlier analysis of this resume and job description.";
+  }
+  const seconds = Math.round((analysis.latency_ms ?? 0) / 1000);
+  // Non-breaking spaces keep "in 93 s." together on one line.
+  return `Scored by ${analysis.model} in\u00a0${seconds}\u00a0s.`;
+}
