@@ -39,6 +39,7 @@ async function SignInForm({
           Sign in with GitHub
         </Button>
       </form>
+      <GuestButton className="w-full" redirectTo={redirectTo} />
     </>
   );
 }
@@ -55,14 +56,18 @@ export default function SignInPage({ searchParams }: PageProps<"/signin">) {
       <CardContent className="flex flex-col gap-2">
         <Suspense
           fallback={
-            <Button className="w-full" disabled>
-              Sign in with GitHub
-            </Button>
+            <>
+              <Button className="w-full" disabled>
+                Sign in with GitHub
+              </Button>
+              <Button variant="outline" className="w-full" disabled>
+                Try as guest
+              </Button>
+            </>
           }
         >
           <SignInForm searchParams={searchParams} />
         </Suspense>
-        <GuestButton className="w-full" />
       </CardContent>
     </Card>
   );

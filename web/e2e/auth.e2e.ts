@@ -11,6 +11,13 @@ test("signed-out visitors are sent to sign in", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("a guest lands on the page that asked for sign-in", async ({ page }) => {
+  await page.goto("/stats");
+  await page.getByRole("button", { name: "Try as guest" }).click();
+
+  await expect(page).toHaveURL(/\/stats$/);
+});
+
 test("a guest can sign out", async ({ page }) => {
   await signInAsGuest(page);
   await page.getByRole("link", { name: "Sign out" }).click();
