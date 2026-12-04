@@ -61,8 +61,10 @@ export function FitResult({ analysis }: { analysis: Analysis }) {
           </Heading>
           {missing.length > 0 ? (
             <ul className="flex list-disc flex-col gap-1 pl-5">
-              {missing.map((skill) => (
-                <li key={skill}>{skill}</li>
+              {/* By position: the model can list the same item twice, and the
+                  lists never change order. */}
+              {missing.map((skill, i) => (
+                <li key={i}>{skill}</li>
               ))}
             </ul>
           ) : (
@@ -79,11 +81,8 @@ export function FitResult({ analysis }: { analysis: Analysis }) {
         </Heading>
         {matched.length > 0 ? (
           <ul className="flex flex-col divide-y">
-            {matched.map((match) => (
-              <li
-                key={`${match.skill}:${match.evidence}`}
-                className="flex flex-col gap-1.5 py-3 first:pt-0"
-              >
+            {matched.map((match, i) => (
+              <li key={i} className="flex flex-col gap-1.5 py-3 first:pt-0">
                 <p className="font-medium">{match.skill}</p>
                 <blockquote className="text-muted-foreground border-l-2 pl-3 text-sm whitespace-pre-line">
                   {match.evidence}
@@ -105,8 +104,8 @@ export function FitResult({ analysis }: { analysis: Analysis }) {
           one against what you did before you use it.
         </p>
         <ol className="flex list-decimal flex-col gap-3 pl-5 marker:tabular-nums">
-          {bullets.map((bullet) => (
-            <li key={bullet} className="pl-1 text-pretty">
+          {bullets.map((bullet, i) => (
+            <li key={i} className="pl-1 text-pretty">
               {bullet}
             </li>
           ))}
