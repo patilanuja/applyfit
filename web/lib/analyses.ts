@@ -50,6 +50,17 @@ export function isPending(analysis: Analysis): boolean {
   return analysis.status === "queued" || analysis.status === "running";
 }
 
+// Longer than any analysis takes, even with retries and a queue ahead of it.
+const STUCK_AFTER_MS = 30 * 60 * 1000;
+
+/** Pending for so long that something went wrong: the page stops polling. */
+export function isStuck(analysis: Analysis, now: number = Date.now()): boolean {
+  return (
+    isPending(analysis) &&
+    now - Date.parse(analysis.created_at) > STUCK_AFTER_MS
+  );
+}
+
 // The model the API's guest seed (api/app/services/guest_seed.py) names.
 const DEMO_MODEL = "demo data";
 

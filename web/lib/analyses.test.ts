@@ -5,6 +5,7 @@ import {
   analysisSource,
   getAnalysis,
   isPending,
+  isStuck,
   startAnalysis,
 } from "./analyses";
 import { createApiClient } from "./api/client";
@@ -109,5 +110,20 @@ describe("analysisSource", () => {
     expect(
       analysisSource({ ...analysis, model: "demo data", latency_ms: 0 }),
     ).toBe("An example result that comes with the demo data.");
+  });
+});
+
+describe("isStuck", () => {
+  const queued: Analysis = { ...analysis, status: "queued" };
+  const created = Date.parse(analysis.created_at);
+  const minutes = (n: number) => created + n * 60_000;
+
+  it("is a pending analysis older than half an hour", () => {
+    expect(isStuck(queued, minutes(29))).toBe(false);
+    expect(isStuck(queued, minutes(31))).toBe(true);
+  });
+
+  it("is never a finished analysis", () => {
+    expect(isStuck(analysis, minutes(60))).toBe(false);
   });
 });
