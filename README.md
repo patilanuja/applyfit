@@ -17,7 +17,7 @@ The demo above ran locally on llama3.2:3b; the live site uses Gemini.
 | --- | --- |
 | Live app | [applyfit-app.vercel.app](https://applyfit-app.vercel.app) |
 | API docs | [applyfit-api.onrender.com/docs](https://applyfit-api.onrender.com/docs) |
-| Releases | [GitHub releases](https://github.com/patilanuja/applyfit/releases), one per push to `main` |
+| Releases | [GitHub releases](https://github.com/patilanuja/applyfit/releases), one per push to `main` that passes CI and Tests |
 | CI and deploys | [GitHub Actions](https://github.com/patilanuja/applyfit/actions) |
 | Test reports | [Tests workflow](https://github.com/patilanuja/applyfit/actions/workflows/tests.yml): pytest, Vitest and Playwright results, API coverage |
 
@@ -74,7 +74,7 @@ flowchart LR
 
 The browser only talks to the Next.js app. Its server components and actions call the API with a short-lived token, so every database query, rate limit and model call goes through one service. Analyses run in a worker inside the API process: the API queues a job in Redis, the worker takes it, retrieves the closest resume chunks from pgvector, scores the fit with the model and saves the result, and the web page polls until it's done.
 
-Terraform creates the four hosted services. On every push to `main`, GitHub Actions builds the API image, pushes it to GHCR and deploys it to Render, while Vercel builds the web app. See [infra/README.md](infra/README.md).
+Terraform creates the four hosted services. On every push to `main`, once CI and Tests pass, GitHub Actions builds the API image, pushes it to GHCR and deploys it to Render, while Vercel builds the web app. See [infra/README.md](infra/README.md).
 
 ## Design decisions
 
@@ -96,7 +96,7 @@ The [Tests workflow](https://github.com/patilanuja/applyfit/actions/workflows/te
 | --- | --- |
 | pytest | The API: routes, the worker and fit pipeline, auth, rate limits and per-user access, against real Postgres and Redis in containers. Coverage goes on the run summary. |
 | Vitest | The web app's helpers: form parsing, dates, API tokens and stats. |
-| Playwright | The whole app, started in the pipeline with its database, queue and demo data: sign-in and sign-out, the board, adding and moving applications, fit scores, the resume and stats. The HTML report, with screenshots, video and traces of failures, is attached to each run. |
+| Playwright | The whole app, started in the pipeline with its database, queue and demo data: sign-in and sign-out, the board, adding, moving and deleting applications, fit scores, the resume and stats. The HTML report, with screenshots, video and traces of failures, is attached to each run. |
 
 The read-only Playwright tests also run against the live site every night.
 
