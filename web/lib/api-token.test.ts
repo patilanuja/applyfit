@@ -1,5 +1,5 @@
 import { decodeProtectedHeader, jwtVerify } from "jose";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   API_TOKEN_TTL_SECONDS,
@@ -49,30 +49,24 @@ describe("mintApiToken", () => {
 });
 
 describe("fetchGuestToken", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it("posts to the guest endpoint and returns the token", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(Response.json({ token: "guest-token" }));
-    vi.stubGlobal("fetch", fetchMock);
+    const fetch = vi.fn<(request: Request) => Promise<Response>>(async () =>
+      Response.json({ token: "guest-token" }),
+    );
 
-    await expect(fetchGuestToken("http://api.test")).resolves.toBe(
-      "guest-token",
-    );
-    expect(fetchMock).toHaveBeenCalledWith(
-      "http://api.test/api/v1/auth/guest",
-      expect.objectContaining({ method: "POST" }),
-    );
+    await expect(
+      fetchGuestToken({ baseUrl: "http://api.test", fetch }),
+    ).resolves.toBe("guest-token");
+    const [request] = fetch.mock.calls[0];
+    expect(request.url).toBe("http://api.test/api/v1/auth/guest");
+    expect(request.method).toBe("POST");
   });
 
   it("throws when the API refuses", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response(null, { status: 503 })),
-    );
-    await expect(fetchGuestToken("http://api.test")).rejects.toThrow("503");
+    const fetch = async () => new Response(null, { status: 503 });
+
+    await expect(
+      fetchGuestToken({ baseUrl: "http://api.test", fetch }),
+    ).rejects.toThrow("503");
   });
 });

@@ -1,4 +1,7 @@
 import { SignJWT } from "jose";
+import type { ClientOptions } from "openapi-fetch";
+
+import { createApiClient } from "./api/client";
 
 // Short-lived: the Auth.js session callback mints a new one before it expires.
 export const API_TOKEN_TTL_SECONDS = 15 * 60;
@@ -28,15 +31,14 @@ export async function mintApiToken(
 
 /** Asks the API for a token for the shared guest account. */
 export async function fetchGuestToken(
-  apiUrl: string | undefined = process.env.NEXT_PUBLIC_API_URL,
+  options?: Pick<ClientOptions, "baseUrl" | "fetch">,
 ): Promise<string> {
-  const response = await fetch(`${apiUrl}/api/v1/auth/guest`, {
-    method: "POST",
-    cache: "no-store",
-  });
-  if (!response.ok) {
+  const { data, response } = await createApiClient(undefined, options).POST(
+    "/api/v1/auth/guest",
+    { cache: "no-store" },
+  );
+  if (!data) {
     throw new Error(`Guest login failed with HTTP ${response.status}`);
   }
-  const { token } = (await response.json()) as { token: string };
-  return token;
+  return data.token;
 }
