@@ -46,7 +46,7 @@ export function formatDate(value: string): string {
 }
 
 /** The dialog's form fields, named as the API names them. */
-export const FORM_FIELDS = [
+const FORM_FIELDS = [
   "company",
   "role",
   "status",
