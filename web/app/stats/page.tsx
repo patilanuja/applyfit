@@ -12,7 +12,7 @@ async function StatsView() {
   const added = stats.weekly.reduce((sum, week) => sum + week.count, 0);
   const figures = [
     {
-      label: "Added in 8 weeks",
+      label: `Added in ${stats.weekly.length} weeks`,
       value: String(added),
       detail: `${applications(stats.applied)} sent so far`,
     },

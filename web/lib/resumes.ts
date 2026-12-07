@@ -4,7 +4,8 @@ import type { components } from "@/lib/api/schema";
 export type Resume = components["schemas"]["ResumeOut"];
 
 // The API's limit; checked in the browser too, so a big file isn't sent at all.
-export const MAX_RESUME_BYTES = 2 * 1024 * 1024;
+export const MAX_RESUME_MB = 2;
+export const MAX_RESUME_BYTES = MAX_RESUME_MB * 1024 * 1024;
 
 /** The user's active resume, or null before the first upload. */
 export async function getActiveResume(api: ApiClient): Promise<Resume | null> {

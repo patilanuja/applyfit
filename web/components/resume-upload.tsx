@@ -6,14 +6,14 @@ import { uploadResume } from "@/app/resume/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MAX_RESUME_BYTES } from "@/lib/resumes";
+import { MAX_RESUME_BYTES, MAX_RESUME_MB } from "@/lib/resumes";
 
 export function ResumeUpload({ replacing }: { replacing: boolean }) {
   const [result, formAction, pending] = useActionState(uploadResume, null);
   // Checked before sending, so a file over the limit never leaves the browser.
   const [tooLarge, setTooLarge] = useState(false);
   const error = tooLarge
-    ? "The file must be 2 MB or smaller"
+    ? `The file must be ${MAX_RESUME_MB} MB or smaller`
     : result && !result.ok && result.message;
 
   return (
@@ -40,7 +40,8 @@ export function ResumeUpload({ replacing }: { replacing: boolean }) {
         </Button>
       </div>
       <p id="resume-file-hint" className="text-muted-foreground text-sm">
-        A PDF with selectable text, up to 2 MB. Only its text is kept.
+        A PDF with selectable text, up to {MAX_RESUME_MB} MB. Only its text is
+        kept.
       </p>
       <p role="alert" className="text-destructive text-sm empty:hidden">
         {error}

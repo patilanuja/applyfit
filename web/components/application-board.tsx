@@ -21,6 +21,7 @@ import {
   type ApplicationStatus,
   STATUSES,
 } from "@/lib/applications";
+import { applications as countApplications } from "@/lib/stats";
 
 type Move = { id: string; status: ApplicationStatus };
 
@@ -123,9 +124,7 @@ export function ApplicationBoard({
         <div className="flex items-center gap-4">
           {shown && (
             <p className="text-muted-foreground text-sm tabular-nums">
-              {shown.length === 1
-                ? "1 application"
-                : `${shown.length} applications`}
+              {countApplications(shown.length)}
             </p>
           )}
           <Button
