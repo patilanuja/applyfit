@@ -1,12 +1,16 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import CurrentUser
 from app.db import get_session
+from app.errors import CodedHTTPException
+from app.llm import LLM
 from app.models import (
     AnalysisStatus,
     Application,
@@ -16,14 +20,18 @@ from app.models import (
     StatusEvent,
     User,
 )
+from app.rate_limit import use_daily_import
 from app.schemas.application import (
     ApplicationCreate,
     ApplicationFit,
     ApplicationOut,
     ApplicationPage,
     ApplicationUpdate,
+    ImportedJob,
+    JobImportRequest,
 )
 from app.services.fit import input_hash
+from app.services.job_import import JobImportError, import_job
 
 router = APIRouter(prefix="/applications", tags=["applications"])
 
@@ -145,6 +153,31 @@ async def create_application(
     # Load the timestamps the database filled in.
     await session.refresh(application)
     return application
+
+
+@router.post("/import")
+async def import_application(
+    body: JobImportRequest, user: CurrentUser, request: Request, llm: LLM
+) -> ImportedJob:
+    """Read a job posting from its link, to fill a new application with.
+
+    Nothing is saved. Imports count toward a daily limit: 20 a day, or 10 for
+    the guest account.
+    """
+    redis: Redis = request.app.state.redis
+    try:
+        await use_daily_import(redis, user)
+    except RedisError:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Job imports are unavailable. Try again later.",
+        ) from None
+    try:
+        return await import_job(llm, body.url)
+    except JobImportError as exc:
+        raise CodedHTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "import_failed", str(exc)
+        ) from exc
 
 
 @router.patch("/{application_id}")

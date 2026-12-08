@@ -67,6 +67,18 @@ class ApplicationUpdate(BaseModel):
         return value
 
 
+class JobImportRequest(BaseModel):
+    url: JobUrl
+
+
+class ImportedJob(BaseModel):
+    """What a job posting's page says; null where the page didn't say."""
+
+    company: str | None
+    role: str | None
+    job_description: str | None
+
+
 class ApplicationFit(BaseModel):
     """A finished analysis of the current job description and active resume."""
 
