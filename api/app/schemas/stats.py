@@ -13,9 +13,9 @@ class Stats(BaseModel):
     weekly: list[WeekCount] = Field(
         description="Applications added per week: the last 8 weeks, oldest first"
     )
-    applied: int = Field(description="Applications that got past Saved")
+    applied: int = Field(description="Applications now past Saved")
     responded: int = Field(
-        description="Applied applications that reached Interview, Offer or Rejected"
+        description="Applications now at Interview, Offer or Rejected"
     )
     response_rate: float | None = Field(
         description="responded / applied, from 0 to 1; null before any applied"

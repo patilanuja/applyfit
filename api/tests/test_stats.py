@@ -89,7 +89,7 @@ def test_stats_of_a_new_user(api: TestClient, make_token: MakeToken) -> None:
     assert body["average_fit_score"] is None
 
 
-def test_stats_follow_the_status_history(
+def test_stats_follow_where_applications_stand_now(
     api: TestClient, make_token: MakeToken
 ) -> None:
     headers = bearer(make_token())
@@ -101,23 +101,28 @@ def test_stats_follow_the_status_history(
         ).json()["id"]
         for n in range(4)
     ]
-    statuses = ["applied", "interview", "saved", "saved"]
+    statuses = ["applied", "interview", "offer", "saved"]
     for application_id, status in zip(ids, statuses, strict=True):
         api.patch(
             f"/api/v1/applications/{application_id}",
             json={"status": status},
             headers=headers,
         )
-    # Interview and back to Applied: it still had a response.
-    api.patch(
-        f"/api/v1/applications/{ids[1]}", json={"status": "applied"}, headers=headers
-    )
 
     body = api.get("/api/v1/stats", headers=headers).json()
 
     assert body["weekly"][-1]["count"] == 4
-    assert (body["applied"], body["responded"]) == (2, 1)
-    assert body["response_rate"] == 0.5
+    assert (body["applied"], body["responded"]) == (3, 2)
+
+    # Offer and back to Applied: the response it never had is no longer counted.
+    api.patch(
+        f"/api/v1/applications/{ids[2]}", json={"status": "applied"}, headers=headers
+    )
+
+    body = api.get("/api/v1/stats", headers=headers).json()
+
+    assert (body["applied"], body["responded"]) == (3, 1)
+    assert body["response_rate"] == 1 / 3
 
 
 def test_average_uses_each_application_latest_finished_score(

@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +12,6 @@ from app.models import (
     Application,
     ApplicationStatus,
     FitAnalysis,
-    StatusEvent,
 )
 from app.schemas.stats import Stats, WeekCount
 
@@ -45,19 +44,14 @@ async def user_stats(session: AsyncSession, user_id: uuid.UUID, today: date) -> 
         day = created_at.astimezone(UTC).date()
         counts[day - timedelta(days=day.weekday())] += 1
 
-    # From the status history, so an application that moved on still counts.
+    # By where each application stands now, so moving a card back takes it out
+    # of the count again.
     applied, responded = (
         await session.execute(
             select(
-                func.count(distinct(StatusEvent.application_id)).filter(
-                    StatusEvent.to_status != ApplicationStatus.saved
-                ),
-                func.count(distinct(StatusEvent.application_id)).filter(
-                    StatusEvent.to_status.in_(RESPONSES)
-                ),
-            )
-            .join(Application)
-            .where(Application.user_id == user_id)
+                func.count().filter(Application.status != ApplicationStatus.saved),
+                func.count().filter(Application.status.in_(RESPONSES)),
+            ).where(Application.user_id == user_id)
         )
     ).one()
 
