@@ -1,0 +1,15 @@
+name: Set up the API
+description: Install uv and the API's locked dependencies.
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v10.4.2
+      with:
+        working-directory: api
+        enable-cache: true
+        # Relative to working-directory.
+        cache-dependency-glob: uv.lock
+    # Composite steps don't get the job's defaults.run, so each sets its own.
+    - run: uv sync --locked
+      shell: bash
+      working-directory: api

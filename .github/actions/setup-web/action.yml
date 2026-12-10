@@ -1,0 +1,17 @@
+name: Set up the web app
+description: Install pnpm, Node and the web app's locked dependencies.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+      with:
+        package_json_file: web/package.json
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: pnpm
+        cache-dependency-path: web/pnpm-lock.yaml
+    # Composite steps don't get the job's defaults.run, so each sets its own.
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+      working-directory: web

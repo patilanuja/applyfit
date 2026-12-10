@@ -36,12 +36,7 @@ jobs:
         working-directory: api
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
-        with:
-          working-directory: api
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-      - run: uv sync --locked
+      - uses: ./.github/actions/setup-api
       # Postgres and Redis come from testcontainers, started by the tests.
       - name: Run pytest
         run: uv run pytest --junitxml=reports/api.xml
@@ -69,15 +64,7 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-web
       - name: Run Vitest
         run: pnpm test --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml
       - name: Report
@@ -137,13 +124,7 @@ jobs:
           echo "::add-mask::$secret"
           echo "AUTH_SECRET=$secret" >> "$GITHUB_ENV"
 
-      - uses: astral-sh/setup-uv@v10.4.2
-        with:
-          working-directory: api
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-      - run: uv sync --locked
-        working-directory: api
+      - uses: ./.github/actions/setup-api
       - name: Migrate the database
         run: uv run alembic upgrade head
         working-directory: api
@@ -160,16 +141,7 @@ jobs:
           uv run uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
           curl -sf --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8000/health
 
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-        working-directory: web
+      - uses: ./.github/actions/setup-web
       - name: Build and start the web app
         working-directory: web
         run: |
@@ -212,15 +184,7 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-web
       - run: pnpm exec playwright install --with-deps chromium
       # The guest account is shared with visitors, so tests that add data stay out.
       - name: Run the read-only tests against the live site

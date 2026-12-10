@@ -26,12 +26,7 @@ jobs:
         working-directory: api
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
-        with:
-          working-directory: api
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-      - run: uv sync --locked
+      - uses: ./.github/actions/setup-api
       - name: Lint
         run: |
           uv run ruff check .
@@ -47,15 +42,7 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-web
       - name: Lint
         run: |
           pnpm lint
@@ -70,24 +57,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
-        with:
-          working-directory: api
-          enable-cache: true
-          # Relative to working-directory.
-          cache-dependency-glob: uv.lock
-      - run: uv sync --locked
-        working-directory: api
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-        working-directory: web
+      - uses: ./.github/actions/setup-api
+      - uses: ./.github/actions/setup-web
       - name: Regenerate
         run: make api-client
       - name: Fail if the committed client is out of date
