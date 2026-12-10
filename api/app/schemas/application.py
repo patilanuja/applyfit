@@ -23,17 +23,20 @@ def _no_nul(value: str) -> str:
 
 NoNul = AfterValidator(_no_nul)
 
+MAX_NAME = 255
+# Long enough for a real posting; keeps the LLM prompt within budget later.
+MAX_JOB_DESCRIPTION = 12_000
+
 Name = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=255),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME),
     NoNul,
 ]
 # http or https in any case, followed by a host.
 JobUrl = Annotated[
     str, Field(max_length=2048, pattern=r"^(?i:https?)://[^\s/]+"), NoNul
 ]
-# Long enough for a real posting; keeps the LLM prompt within budget later.
-JobDescription = Annotated[str, Field(max_length=12_000), NoNul]
+JobDescription = Annotated[str, Field(max_length=MAX_JOB_DESCRIPTION), NoNul]
 Notes = Annotated[str, Field(max_length=10_000), NoNul]
 
 

@@ -1,10 +1,8 @@
 import re
 
+from app.schemas.application import MAX_JOB_DESCRIPTION
 from app.services.resume_text import MAX_RESUME_CHARS
 from tests.eval.pairs import EVAL_DIR, load_pairs
-
-# The API's limit on job descriptions (schemas/application.py).
-MAX_JOB_DESCRIPTION = 12_000
 
 
 def test_there_are_ten_pairs_each_labelled_once() -> None:

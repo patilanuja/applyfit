@@ -13,7 +13,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from app.llm import LLMError, LLMProvider
-from app.schemas.application import ImportedJob
+from app.schemas.application import MAX_JOB_DESCRIPTION, MAX_NAME, ImportedJob
 from app.services.fit import complete_json_with_retry
 
 logger = logging.getLogger(__name__)
@@ -22,9 +22,6 @@ tracer = trace.get_tracer(__name__)
 TIMEOUT_SECONDS = 10
 MAX_REDIRECTS = 3
 MAX_PAGE_BYTES = 2_000_000
-# What an application's fields hold; see app/schemas/application.py.
-MAX_NAME = 255
-MAX_DESCRIPTION = 12_000
 # Less text than this is a sign-in wall or a page that JavaScript fills in.
 MIN_TEXT = 200
 # Enough of the page for the model to find the company and the job title.
@@ -261,7 +258,7 @@ async def import_job(llm: LLMProvider, url: str) -> ImportedJob:
                     hiring.get("name") if isinstance(hiring, dict) else hiring
                 ),
                 role=role,
-                job_description=_html_to_text(description)[:MAX_DESCRIPTION],
+                job_description=_html_to_text(description)[:MAX_JOB_DESCRIPTION],
             )
 
     text = page.text
@@ -271,7 +268,7 @@ async def import_job(llm: LLMProvider, url: str) -> ImportedJob:
             f"the posting later. {PASTE_INSTEAD}"
         )
     span.set_attribute("job_import.source", "llm")
-    description = text[:MAX_DESCRIPTION]
+    description = text[:MAX_JOB_DESCRIPTION]
     prompt = HEADER_PROMPT.format(
         title=_PAGE_TAG.sub("", page.title.strip()),
         text=_PAGE_TAG.sub("", text[:PROMPT_TEXT]),
