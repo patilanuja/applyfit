@@ -26,6 +26,7 @@ test:
 lint:
 	cd api && uv run ruff check . && uv run ruff format --check . && uv run mypy app tests
 	pnpm --dir web lint
+	pnpm --dir web typecheck
 	pnpm --dir web format:check
 
 # Score the labelled pairs in api/tests/eval with the configured model and report the
