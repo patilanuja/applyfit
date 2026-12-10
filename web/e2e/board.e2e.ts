@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { addApplication, column, signInAsGuest } from "./guest";
-
-const STATUSES = ["Saved", "Applied", "Interview", "Offer", "Rejected"];
+import { STATUSES, addApplication, column, signInAsGuest } from "./guest";
 
 test.beforeEach(async ({ page }) => {
   await signInAsGuest(page);

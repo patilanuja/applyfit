@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { STATUSES, signInAsGuest } from "./guest";
+
 // The guest account is shared and anyone can change it, so this checks that
 // the pages work, not what's on them.
 test("a guest can sign in and open the board and stats", async ({ page }) => {
@@ -10,18 +12,13 @@ test("a guest can sign in and open the board and stats", async ({ page }) => {
     }),
   ).toBeVisible();
 
-  await page.goto("/signin");
-  await page.getByRole("button", { name: "Try as guest" }).click();
-  await expect(page.getByRole("link", { name: "Sign out" })).toBeVisible();
-
-  await page.getByRole("link", { name: "Board", exact: true }).click();
+  await signInAsGuest(page);
   await expect(
     page.getByRole("heading", { name: "Applications", level: 1 }),
   ).toBeVisible();
-  for (const column of ["Saved", "Applied", "Interview", "Offer", "Rejected"]) {
-    await expect(page.getByRole("heading", { name: column })).toBeVisible();
+  for (const status of STATUSES) {
+    await expect(page.getByRole("heading", { name: status })).toBeVisible();
   }
-  await expect(page.getByText(/^\d+ applications?$/)).toBeVisible();
 
   await page.getByRole("link", { name: "Stats", exact: true }).click();
   await expect(

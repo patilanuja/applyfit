@@ -1,5 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
+/** The board's columns, in order. */
+export const STATUSES = ["Saved", "Applied", "Interview", "Offer", "Rejected"];
+
 /** Signs in as the shared guest and opens the board. */
 export async function signInAsGuest(page: Page) {
   await page.goto("/signin");
