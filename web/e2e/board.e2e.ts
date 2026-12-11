@@ -46,6 +46,19 @@ test("a fit score opens its analysis", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("a link that can't be read says why", async ({ page }) => {
+  await page.getByRole("button", { name: "Add application" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add application" });
+  // The API only reads public pages, so this one fails without leaving it.
+  await dialog.getByLabel("Job link").fill("http://localhost/jobs/42");
+  await dialog.getByRole("button", { name: "Fill from link" }).click();
+
+  await expect(
+    dialog.getByText("That link doesn't lead to a public website."),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("Company")).toHaveValue("");
+});
+
 test("saving an empty application says what's missing", async ({ page }) => {
   await page.getByRole("button", { name: "Add application" }).click();
   const dialog = page.getByRole("dialog", { name: "Add application" });

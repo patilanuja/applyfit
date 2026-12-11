@@ -64,6 +64,9 @@ export type FormErrors = Partial<Record<FormField, string>>;
 
 const optional = (value: string) => value.trim() || null;
 
+/** A web address, as the API accepts one. */
+export const WEB_LINK = /^https?:\/\/[^\s/]+/i;
+
 /**
  * Reads the dialog's form into the API's request body. Checks up front what
  * the API would reject with a message that's harder to act on.
@@ -85,7 +88,7 @@ export function readApplicationForm(formData: FormData) {
     errors.role = "Enter the role.";
   }
   const jobUrl = optional(values.job_url);
-  if (jobUrl && !/^https?:\/\/[^\s/]+/i.test(jobUrl)) {
+  if (jobUrl && !WEB_LINK.test(jobUrl)) {
     errors.job_url = "Enter a link that starts with http:// or https://.";
   }
 

@@ -4,10 +4,12 @@ import { refresh } from "next/cache";
 
 import { auth } from "@/auth";
 import { apiError, createApiClient, errorMessage } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 import {
   type ApplicationStatus,
   type FormErrors,
   type FormValues,
+  WEB_LINK,
   readApplicationForm,
 } from "@/lib/applications";
 
@@ -16,6 +18,10 @@ export type ActionResult = { ok: true } | { ok: false; message: string };
 export type SaveResult =
   | { ok: true }
   | { ok: false; message: string; errors: FormErrors; values: FormValues };
+
+export type ImportResult =
+  | { ok: true; job: components["schemas"]["ImportedJob"] }
+  | { ok: false; message: string };
 
 /** Moves an application to another column; the API logs it as a status event. */
 export async function moveApplication(
@@ -95,6 +101,33 @@ export async function saveApplication(
     );
   }
   return { ok: true };
+}
+
+/** Reads a job posting from its link, to fill the form with. Saves nothing. */
+export async function importJob(url: string): Promise<ImportResult> {
+  if (!WEB_LINK.test(url)) {
+    return {
+      ok: false,
+      message: "Enter a link that starts with http:// or https://.",
+    };
+  }
+  const session = await auth();
+  if (!session?.apiToken) {
+    return { ok: false, message: "You're signed out. Sign in again." };
+  }
+  let data, error, response;
+  try {
+    ({ data, error, response } = await createApiClient(session.apiToken).POST(
+      "/api/v1/applications/import",
+      { body: { url } },
+    ));
+  } catch {
+    return { ok: false, message: "The API didn't respond. Try again." };
+  }
+  if (!response.ok || !data) {
+    return { ok: false, message: errorMessage(error) };
+  }
+  return { ok: true, job: data };
 }
 
 /** Deletes an application, with its status history and fit analyses. */

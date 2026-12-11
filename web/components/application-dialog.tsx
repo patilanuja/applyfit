@@ -6,6 +6,7 @@ import {
   startTransition,
   useActionState,
   useOptimistic,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -13,6 +14,7 @@ import {
 import {
   type SaveResult,
   deleteApplication,
+  importJob,
   saveApplication,
 } from "@/app/board/actions";
 import { AnalyzeButton } from "@/components/analyze-button";
@@ -98,7 +100,53 @@ function ApplicationForm({
   const [confirming, setConfirming] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, startDeleting] = useTransition();
-  const busy = pending || deleting;
+  const formRef = useRef<HTMLFormElement>(null);
+  const [importing, startImporting] = useTransition();
+  const [imported, setImported] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const busy = pending || deleting || importing;
+
+  /** Fills the company, role and description from the posting at the job link. */
+  function fillFromLink() {
+    const input = (name: FormField) =>
+      formRef.current!.elements.namedItem(name) as
+        HTMLInputElement | HTMLTextAreaElement;
+    const url = input("job_url").value.trim();
+    if (!url) {
+      setImported({ ok: false, message: "Paste the job's link first." });
+      return;
+    }
+    startImporting(async () => {
+      const result = await importJob(url);
+      if (!result.ok) {
+        setImported(result);
+        return;
+      }
+      const missing: string[] = [];
+      for (const [name, label] of [
+        ["company", "company"],
+        ["role", "role"],
+        ["job_description", "description"],
+      ] as const) {
+        const value = result.job[name];
+        if (value) {
+          // The fields aren't controlled, so they're set as typing would.
+          input(name).value = value;
+        } else {
+          missing.push(label);
+        }
+      }
+      setImported({
+        ok: true,
+        message:
+          missing.length === 0
+            ? "Filled in from the posting. Check it before you save."
+            : `Filled in what the posting says. It doesn't give the ${missing.join(" or ")}.`,
+      });
+    });
+  }
 
   function remove(id: string) {
     startDeleting(async () => {
@@ -145,7 +193,48 @@ function ApplicationForm({
 
   return (
     // noValidate: the action checks the fields and says what's wrong in words.
-    <form action={formAction} noValidate className="flex flex-col gap-4">
+    <form
+      ref={formRef}
+      action={formAction}
+      noValidate
+      className="flex flex-col gap-4"
+    >
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="application-job_url">Job link</Label>
+        <div className="flex gap-2">
+          <Input
+            {...field("job_url")}
+            type="url"
+            placeholder="https://"
+            maxLength={2048}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={fillFromLink}
+          >
+            {importing ? "Reading…" : "Fill from link"}
+          </Button>
+        </div>
+        {error("job_url")}
+        {imported ? (
+          <p
+            role={imported.ok ? "status" : "alert"}
+            className={cn(
+              "text-xs",
+              imported.ok ? "text-muted-foreground" : "text-destructive",
+            )}
+          >
+            {imported.message}
+          </p>
+        ) : (
+          <p className="text-muted-foreground text-xs">
+            Paste a posting&apos;s link to fill in the company, role and
+            description.
+          </p>
+        )}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor="application-company">Company</Label>
@@ -176,16 +265,6 @@ function ApplicationForm({
           <Input {...field("follow_up_on")} type="date" />
           {error("follow_up_on")}
         </div>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="application-job_url">Job link</Label>
-        <Input
-          {...field("job_url")}
-          type="url"
-          placeholder="https://"
-          maxLength={2048}
-        />
-        {error("job_url")}
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="application-job_description">Job description</Label>
