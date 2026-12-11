@@ -85,6 +85,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/applications/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Application
+         * @description Read a job posting from its link, to fill a new application with.
+         *
+         *     Nothing is saved. Imports count toward a daily limit: 20 a day, or 10 for
+         *     the guest account.
+         */
+        post: operations["import_application_api_v1_applications_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applications/{application_id}": {
         parameters: {
             query?: never;
@@ -416,6 +439,23 @@ export interface components {
              */
             redis: "ok" | "down";
         };
+        /**
+         * ImportedJob
+         * @description What a job posting's page says; null where the page didn't say.
+         */
+        ImportedJob: {
+            /** Company */
+            company: string | null;
+            /** Role */
+            role: string | null;
+            /** Job Description */
+            job_description: string | null;
+        };
+        /** JobImportRequest */
+        JobImportRequest: {
+            /** Url */
+            url: string;
+        };
         /** MatchedSkill */
         MatchedSkill: {
             /** Skill */
@@ -452,12 +492,12 @@ export interface components {
             weekly: components["schemas"]["WeekCount"][];
             /**
              * Applied
-             * @description Applications that got past Saved
+             * @description Applications now past Saved
              */
             applied: number;
             /**
              * Responded
-             * @description Applied applications that reached Interview, Offer or Rejected
+             * @description Applications now at Interview, Offer or Rejected
              */
             responded: number;
             /**
@@ -662,6 +702,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    import_application_api_v1_applications_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportedJob"];
                 };
             };
             /** @description Error */

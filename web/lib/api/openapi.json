@@ -246,6 +246,53 @@
         }
       }
     },
+    "/api/v1/applications/import": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Import Application",
+        "description": "Read a job posting from its link, to fill a new application with.\n\nNothing is saved. Imports count toward a daily limit: 20 a day, or 10 for\nthe guest account.",
+        "operationId": "import_application_api_v1_applications_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedJob"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}": {
       "patch": {
         "tags": [
@@ -1175,6 +1222,66 @@
         ],
         "title": "Health"
       },
+      "ImportedJob": {
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "job_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company",
+          "role",
+          "job_description"
+        ],
+        "title": "ImportedJob",
+        "description": "What a job posting's page says; null where the page didn't say."
+      },
+      "JobImportRequest": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^(?i:https?)://[^\\s/]+",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "JobImportRequest"
+      },
       "MatchedSkill": {
         "properties": {
           "skill": {
@@ -1237,12 +1344,12 @@
           "applied": {
             "type": "integer",
             "title": "Applied",
-            "description": "Applications that got past Saved"
+            "description": "Applications now past Saved"
           },
           "responded": {
             "type": "integer",
             "title": "Responded",
-            "description": "Applied applications that reached Interview, Offer or Rejected"
+            "description": "Applications now at Interview, Offer or Rejected"
           },
           "response_rate": {
             "anyOf": [
