@@ -30,7 +30,7 @@ test("a fit score opens its analysis", async ({ page }) => {
   await card.click();
 
   // The cached result replaces the Analyze fit button.
-  const dialog = page.getByRole("dialog", { name: "Edit application" });
+  const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Analyze fit" })).toHaveCount(
     0,
   );
@@ -44,6 +44,23 @@ test("a fit score opens its analysis", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Suggested resume bullets" }),
   ).toBeVisible();
+});
+
+test("a card opens to read, and Edit turns it into a form", async ({
+  page,
+}) => {
+  const card = page.locator("[data-application-id]").first();
+  const company = await card.getByRole("heading").innerText();
+  await card.click();
+
+  const view = page.getByRole("dialog", { name: company });
+  await expect(view.getByText("Status")).toBeVisible();
+  await expect(view.getByRole("textbox")).toHaveCount(0);
+  await view.getByRole("button", { name: "Edit" }).click();
+
+  const form = page.getByRole("dialog", { name: "Edit application" });
+  await expect(form.getByLabel("Company")).toHaveValue(company);
+  await expect(form.getByRole("button", { name: "Save" })).toBeVisible();
 });
 
 test("a link that can't be read says why", async ({ page }) => {
@@ -103,6 +120,10 @@ test(
   async ({ page }) => {
     const company = await addApplication(page);
     await page.getByText(company).click();
+    await page
+      .getByRole("dialog", { name: company })
+      .getByRole("button", { name: "Edit" })
+      .click();
     const dialog = page.getByRole("dialog", { name: "Edit application" });
 
     await dialog.getByRole("button", { name: "Delete" }).click();

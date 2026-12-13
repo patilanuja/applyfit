@@ -23,6 +23,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -30,9 +31,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { type Application, type FormField, STATUSES } from "@/lib/applications";
+import {
+  type Application,
+  type FormField,
+  STATUSES,
+  formatDate,
+} from "@/lib/applications";
 
-/** Edits `application`, or adds a new one without it. */
+/** Shows `application`, with a button to edit it; without one, adds a new one. */
 export function ApplicationDialog({
   open,
   application,
@@ -57,19 +63,176 @@ export function ApplicationDialog({
       }}
     >
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {application ? "Edit application" : "Add application"}
-          </DialogTitle>
-        </DialogHeader>
-        {/* The popup unmounts when closed, so each opening starts a fresh form. */}
-        <ApplicationForm
+        {/* The popup unmounts when closed, so each opening starts afresh. */}
+        <ApplicationPanel
           application={application}
           savingAction={() => setSaving(true)}
           savedAction={savedAction}
         />
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ApplicationPanel({
+  application,
+  savingAction,
+  savedAction,
+}: {
+  application?: Application;
+  savingAction: () => void;
+  savedAction: () => void;
+}) {
+  // A saved application opens to read; a click on a card shouldn't risk an edit.
+  const [editing, setEditing] = useState(!application);
+  if (application && !editing) {
+    return (
+      <ApplicationView
+        application={application}
+        editAction={() => setEditing(true)}
+      />
+    );
+  }
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          {application ? "Edit application" : "Add application"}
+        </DialogTitle>
+      </DialogHeader>
+      <ApplicationForm
+        application={application}
+        savingAction={savingAction}
+        savedAction={savedAction}
+      />
+    </>
+  );
+}
+
+function ApplicationView({
+  application,
+  editAction,
+}: {
+  application: Application;
+  editAction: () => void;
+}) {
+  const details = [
+    {
+      label: "Status",
+      value: STATUSES.find((s) => s.value === application.status)?.label,
+    },
+    {
+      label: "Follow up on",
+      value: application.follow_up_on && formatDate(application.follow_up_on),
+    },
+    {
+      label: "Job link",
+      wide: true,
+      value: application.job_url && (
+        <a
+          href={application.job_url}
+          target="_blank"
+          rel="noreferrer"
+          className="hover:text-primary block truncate underline underline-offset-3"
+        >
+          {application.job_url}
+        </a>
+      ),
+    },
+    {
+      label: "Job description",
+      wide: true,
+      value: application.job_description && (
+        <p className="max-h-48 overflow-y-auto whitespace-pre-wrap">
+          {application.job_description}
+        </p>
+      ),
+    },
+    {
+      label: "Notes",
+      wide: true,
+      value: application.notes && (
+        <p className="max-h-32 overflow-y-auto whitespace-pre-wrap">
+          {application.notes}
+        </p>
+      ),
+    },
+  ];
+  return (
+    <>
+      <DialogHeader>
+        {/* Room on the right for the close button. */}
+        <DialogTitle className="pr-8 leading-snug">
+          {application.company}
+        </DialogTitle>
+        <DialogDescription>{application.role}</DialogDescription>
+      </DialogHeader>
+      <dl className="grid gap-4 sm:grid-cols-2">
+        {details.map(
+          (detail) =>
+            // Only what was filled in.
+            detail.value && (
+              <div
+                key={detail.label}
+                className={cn(
+                  "flex min-w-0 flex-col gap-1",
+                  detail.wide && "sm:col-span-2",
+                )}
+              >
+                <dt className="text-muted-foreground text-xs">
+                  {detail.label}
+                </dt>
+                <dd>{detail.value}</dd>
+              </div>
+            ),
+        )}
+      </dl>
+      <div className="flex flex-col gap-2 border-t pt-4">
+        <h3 className="text-sm font-medium">Fit analysis</h3>
+        {application.fit ? (
+          <>
+            <p className="text-muted-foreground text-sm">
+              Your resume was scored against the saved job description.
+            </p>
+            <Link
+              href={`/analyses/${application.fit.analysis_id}`}
+              // cn: buttonVariants alone keeps the base border-transparent.
+              className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
+            >
+              <span className="tabular-nums">
+                Fit {application.fit.score}/100
+              </span>
+              <span className="text-muted-foreground font-normal">
+                View details
+              </span>
+            </Link>
+          </>
+        ) : application.job_description ? (
+          <>
+            <p className="text-muted-foreground text-sm">
+              Scores your resume against the saved job description.
+            </p>
+            <AnalyzeButton
+              applicationId={application.id}
+              label="Analyze fit"
+              variant="outline"
+            />
+          </>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            Add a job description to analyze your fit.
+          </p>
+        )}
+      </div>
+      <DialogFooter>
+        <DialogClose render={<Button variant="outline" type="button" />}>
+          Close
+        </DialogClose>
+        <Button type="button" onClick={editAction}>
+          Edit
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
@@ -202,11 +365,13 @@ function ApplicationForm({
       <div className="flex flex-col gap-2">
         <Label htmlFor="application-job_url">Job link</Label>
         <div className="flex gap-2">
+          {/* Focused when Edit swaps the view for the form. */}
           <Input
             {...field("job_url")}
             type="url"
             placeholder="https://"
             maxLength={2048}
+            autoFocus
           />
           <Button
             type="button"
@@ -280,45 +445,6 @@ function ApplicationForm({
         <Textarea {...field("notes")} maxLength={10_000} className="max-h-32" />
         {error("notes")}
       </div>
-      {application && (
-        <div className="flex flex-col gap-2 border-t pt-4">
-          <h3 className="text-sm font-medium">Fit analysis</h3>
-          {application.fit ? (
-            <>
-              <p className="text-muted-foreground text-sm">
-                Your resume was scored against the saved job description.
-              </p>
-              <Link
-                href={`/analyses/${application.fit.analysis_id}`}
-                // cn: buttonVariants alone keeps the base border-transparent.
-                className={cn(buttonVariants({ variant: "outline" }), "w-fit")}
-              >
-                <span className="tabular-nums">
-                  Fit {application.fit.score}/100
-                </span>
-                <span className="text-muted-foreground font-normal">
-                  View details
-                </span>
-              </Link>
-            </>
-          ) : application.job_description ? (
-            <>
-              <p className="text-muted-foreground text-sm">
-                Scores your resume against the saved job description.
-              </p>
-              <AnalyzeButton
-                applicationId={application.id}
-                label="Analyze fit"
-                variant="outline"
-              />
-            </>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              Add a job description and save it to analyze your fit.
-            </p>
-          )}
-        </div>
-      )}
       {failed && !failed.ok && (
         <p role="alert" className="text-destructive text-sm">
           {failed.message}

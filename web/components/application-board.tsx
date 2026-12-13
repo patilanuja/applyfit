@@ -152,7 +152,7 @@ export function ApplicationBoard({
           {announcement}
         </p>
         <p id="move-hint" className="sr-only">
-          Press Enter to edit. Drag to another column, or press the left or
+          Press Enter to open. Drag to another column, or press the left or
           right arrow key.
         </p>
         {/* Phones scroll sideways one column at a time; wide screens show all five. */}
