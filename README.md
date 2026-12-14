@@ -24,7 +24,8 @@ The demo above ran locally on llama3.2:3b; the live site uses Gemini.
 ## What it does
 
 - **Fit analysis:** paste a job description and get a 0–100 fit score, matched skills, missing skills and three tailored resume bullets. The score then shows on the application's card.
-- **Application board:** track every application from Saved → Applied → Interview → Offer → Rejected.
+- **Job import:** paste a posting's link and the form fills in the company, role and description.
+- **Application board:** track every application from Saved → Applied → Interview → Offer → Rejected. A card opens to read; Edit turns it into a form.
 - **Follow-ups:** set a follow-up date and see what's due today.
 - **Stats:** applications per week, response rate and average fit score.
 - **Guest mode:** try it with a seeded demo account, no sign-up needed.
@@ -84,7 +85,8 @@ Terraform creates the four hosted services. On every push to `main`, once CI and
 - **Polling, not WebSockets.** An analysis takes up to a minute or two, so the result page refreshes every 2 seconds. That's simpler to run on free hosting than a socket, and fast enough.
 - **One API for everything.** The browser never calls the API itself: Next.js calls it from the server with a 15-minute HS256 token it mints from the Auth.js session. The API checks the token and scopes every query to its user, and a test per resource checks that another user's data answers 404.
 - **Plain HTTP clients for the models.** Ollama, Gemini and Groq sit behind one small interface written with `httpx`, without an LLM framework. `LLM_PROVIDER` picks one, and model names are settings, because they change often.
-- **Cached results and daily limits.** A result is stored under a hash of the resume and job description, so analyzing the same pair again costs no model call. Other analyses count toward 10 a day per user, or 3 for the shared guest.
+- **Job links read without trusting them.** A job site's schema.org `JobPosting` is used as it stands, with no model call. Other pages give their visible text as the description, and the model only names the company and role. The API fetches public hosts only, checking every address and redirect, so a link can't point it at a private network.
+- **Cached results and daily limits.** A result is stored under a hash of the resume and job description, so analyzing the same pair again costs no model call. Other analyses count toward 10 a day per user, or 3 for the shared guest; job imports have their own count of 20, or 10.
 - **Migrations at start-up.** Render's free plan has no pre-deploy step, so the container runs `alembic upgrade head` before it serves. If a migration fails, the new container never becomes healthy and the old one stays live.
 - **A shared guest account.** Visitors try the app without signing up. A protected endpoint re-seeds it every night, with dates relative to that day, so the board, follow-ups and stats always look current.
 
@@ -96,7 +98,7 @@ The [Tests workflow](https://github.com/patilanuja/applyfit/actions/workflows/te
 | --- | --- |
 | pytest | The API: routes, the worker and fit pipeline, auth, rate limits and per-user access, against real Postgres and Redis in containers. Coverage goes on the run summary. |
 | Vitest | The web app's helpers: form parsing, dates, API tokens and stats. |
-| Playwright | The whole app, started in the pipeline with its database, queue and demo data: sign-in and sign-out, the board, adding, moving and deleting applications, fit scores, the resume and stats. The HTML report, with screenshots, video and traces of failures, is attached to each run. |
+| Playwright | The whole app, started in the pipeline with its database, queue and demo data: sign-in and sign-out, the board, reading, adding, editing, moving and deleting applications, a job link that can't be read, fit scores, the resume and stats. The HTML report, with screenshots, video and traces of failures, is attached to each run. |
 
 The read-only Playwright tests also run against the live site every night.
 
@@ -149,4 +151,3 @@ To run ruff, mypy and prettier on every commit, install the hooks once with `uvx
 
 - Cover letter generation
 - Multiple resumes
-- Importing a job from a URL
