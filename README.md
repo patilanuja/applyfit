@@ -48,34 +48,186 @@ Everything runs on free tiers.
 
 ## Architecture
 
+How the parts connect while the app runs:
+
 ```mermaid
 flowchart LR
-    browser([Browser])
-    subgraph vercel [Vercel]
-        web[Next.js app<br/>Auth.js sign-in]
-    end
-    subgraph render [Render]
-        api[FastAPI API]
-        worker[Analysis worker<br/>same process]
-    end
-    neon[(Neon Postgres<br/>pgvector)]
-    upstash[(Upstash Redis<br/>queue, rate limits)]
-    llm[Gemini<br/>chat and embeddings]
-    grafana[Grafana Cloud]
+    user([Browser])
+    vercel[Vercel<br/>Next.js web app]
+    github[GitHub<br/>sign-in]
+    render[Render<br/>FastAPI API and worker]
+    neon[(Neon<br/>Postgres and pgvector)]
+    upstash[(Upstash<br/>Redis)]
+    gemini[Gemini<br/>AI model]
+    grafana[Grafana Cloud<br/>monitoring]
 
-    browser --> web
-    web -- "REST, short-lived JWT" --> api
-    api --> neon
-    api -- RPUSH --> upstash
-    upstash -- BLPOP --> worker
-    worker --> neon
-    worker --> llm
-    api -. OTLP .-> grafana
+    user --> vercel
+    vercel -- sign-in --> github
+    vercel -- API calls --> render
+    render -- data and vectors --> neon
+    render -- "queue, rate limits" --> upstash
+    render -- "embed, score" --> gemini
+    render -. OpenTelemetry .-> grafana
 ```
 
-The browser only talks to the Next.js app. Its server components and actions call the API with a short-lived token, so every database query, rate limit and model call goes through one service. Analyses run in a worker inside the API process: the API queues a job in Redis, the worker takes it, retrieves the closest resume chunks from pgvector, scores the fit with the model and saves the result, and the web page polls until it's done.
+The browser only talks to the Next.js app. Its server components and actions call the API with a short-lived token, so every database query, rate limit and model call goes through one service. Analyses run in a worker inside the API process: the API queues a job in Redis, the worker takes it, retrieves the closest resume chunks from pgvector, scores the fit with the model and saves the result, and the web page polls until it's done. OpenTelemetry records every request, query, Redis command and model call, and sends them to Grafana Cloud.
+
+Locally, `make dev` swaps in Ollama for Gemini, Grafana's `otel-lgtm` image for Grafana Cloud, and Postgres and Redis containers for Neon and Upstash.
+
+How a change reaches production:
+
+```mermaid
+flowchart LR
+    push([Push to main])
+
+    subgraph gha [GitHub Actions]
+        ci[CI<br/>lint, types, scans]
+        tests[Tests<br/>pytest, Vitest, Playwright]
+        deploy[Deploy<br/>build the API image]
+        tf[Terraform<br/>plan on PR, apply on main]
+    end
+
+    ghcr[(GHCR<br/>image tagged by commit)]
+    renderapi[Render<br/>API service]
+    vercelweb[Vercel<br/>web app]
+    cloud[Neon, Upstash,<br/>Render, Vercel settings]
+
+    push --> ci & tests
+    ci & tests -- both pass --> deploy
+    deploy -- push image --> ghcr
+    deploy -- "deploy by commit, check /health" --> renderapi
+    ghcr -. pull .-> renderapi
+    push -- Git integration --> vercelweb
+    push -- "infra/ changed" --> tf
+    tf --> cloud
+```
 
 Terraform creates the four hosted services. On every push to `main`, once CI and Tests pass, GitHub Actions builds the API image, pushes it to GHCR and deploys it to Render, while Vercel builds the web app. See [infra/README.md](infra/README.md).
+
+## Request flows
+
+What happens, step by step, when you use each feature. Next.js runs on Vercel, the API and its worker on Render, Postgres on Neon and Redis on Upstash. Paths start with `/api/v1`. Every call from Next.js to the API carries the user's token, and the API scopes every query to that user.
+
+### Sign in
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant W as Next.js
+    participant G as GitHub
+    participant A as API
+    participant DB as Postgres
+
+    U->>W: Sign in with GitHub
+    W->>G: Redirect
+    G-->>W: One-time code
+    W->>G: Code for profile
+    W->>W: Sign a 15-min HS256 token, save in cookie
+    U->>W: Open board
+    W->>A: GET /applications + token
+    A->>A: Verify signature, issuer, audience, expiry
+    A->>DB: Find or create user, read only their rows
+    A-->>W: JSON
+    W-->>U: Board
+    Note over W,A: Guest: POST /auth/guest, the API signs the token.<br/>Under a minute left: Next.js gets a new token.
+```
+
+### Upload a resume
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant W as Next.js
+    participant A as API
+    participant L as Gemini
+    participant DB as Postgres
+
+    U->>W: Upload PDF
+    W->>A: POST /resumes (multipart)
+    A->>A: Max 2 MB, must be a PDF<br/>pypdf extracts text (in a thread)<br/>split into chunks
+    A->>L: Embed chunks
+    L-->>A: A 768-number vector per chunk
+    A->>DB: Lock user row, old resume inactive,<br/>save text + chunks + vectors, commit
+    A-->>W: 201
+    W-->>U: New resume shown
+    Note over A: PDF not stored. Errors: 413 too large, 415 not a PDF,<br/>422 encrypted or scanned, 503 model down.
+```
+
+### Analyze fit
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant W as Next.js
+    participant A as API
+    participant R as Redis
+    participant K as Worker
+    participant L as Gemini
+    participant DB as Postgres
+
+    U->>W: Analyze fit
+    W->>A: POST /applications/:id/analyze
+    A->>DB: Application, job description, active resume
+    A->>A: input_hash = SHA-256(resume id + job description)
+    alt Analyzed before
+        A->>DB: Copy result, status done
+        A-->>W: 200, no model call
+    else Already queued or running
+        A-->>W: 202, same id
+    else New
+        A->>R: INCR daily count (429 over 10, guest 3)
+        A->>DB: Insert, status queued, commit
+        A->>R: RPUSH id
+        A-->>W: 202, new id
+    end
+    W-->>U: Open /analyses/:id
+
+    R-->>K: BLPOP id
+    K->>DB: Status running
+    K->>L: Extract must-have and nice-to-have skills
+    K->>L: Embed each skill
+    K->>DB: pgvector: 3 nearest chunks per skill
+    K->>L: Score using only those chunks
+    K->>K: Pydantic validates, one retry if invalid
+    K->>DB: Save done (score, skills, bullets) or failed (reason)
+
+    loop Every 2 s while queued or running
+        W->>A: GET /analyses/:id
+        A->>DB: Read, only if the user's
+        A-->>W: Status, result when done
+    end
+    W-->>U: Score, matched and missing skills, 3 bullets
+```
+
+### Import a job from its link
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant W as Next.js
+    participant A as API
+    participant R as Redis
+    participant J as Job site
+    participant L as Gemini
+
+    U->>W: Paste job link
+    W->>A: POST /applications/import
+    A->>R: INCR daily count (20, guest 10)
+    A->>J: GET page, public hosts only, every redirect checked
+    J-->>A: HTML
+    alt Has schema.org JobPosting
+        A->>A: Company, role, description from it
+    else Other page
+        A->>L: Name company and role from text
+        L-->>A: JSON
+    end
+    A-->>W: Company, role, description (not saved)
+    W-->>U: Form filled in
+```
 
 ## Design decisions
 
